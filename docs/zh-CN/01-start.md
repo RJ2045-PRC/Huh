@@ -6,10 +6,25 @@
 
 **适用于 Apple 芯片 Mac，需 macOS 15.2 或更高版本。** 试玩版使用本地签名，没有 Apple Developer ID 签名，也未经 Apple 公证。
 
+### Homebrew
+
+可从[项目维护的 tap](https://github.com/RJ2045-PRC/homebrew-tap) 安装。Homebrew 显示系统大版本 macOS 15，应用实际要求 15.2 或更高版本。
+
+```zsh
+brew install --cask RJ2045-PRC/tap/huh
+```
+
+如果 Homebrew 提示 Huh.app 已存在，可以继续使用现有应用。如需改用 Homebrew 管理，先退出 Huh?，备份[标注记录](08-privacy.md)和设置，把现有应用移到备份目录，再重新运行安装命令。后续升级时，先运行 `brew update`，再运行 `brew upgrade --cask RJ2045-PRC/tap/huh`。
+
+### DMG 或 ZIP
+
 1. 在[发布页](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0)下载 [DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) 或 [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip)，任选其一即可。也可以[从源码构建](11-development.md)。
 2. 打开「终端」，输入 `shasum -a 256`，加一个空格，把下载的文件拖入终端窗口并按回车。在 [SHA256SUMS](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS) 中找到同名文件，比对校验值。如不一致，请停止安装。
-3. 打开 DMG 或解压 ZIP，把 **Huh.app** 拖入「应用程序」，再从那里打开。
-4. 如果 macOS 提示无法验证开发者，仅在信任来源且校验一致时，前往「系统设置 → 隐私与安全性」，找到 Huh 对应的「仍要打开」。如系统提示应用已损坏或含恶意软件，请停止安装。[Apple 官方说明](https://support.apple.com/zh-cn/102445)
+3. 打开 DMG 或解压 ZIP，把 **Huh.app** 拖入「应用程序」。
+
+### 首次打开
+
+从「应用程序」打开 Huh.app。如果 macOS 提示无法验证开发者，仅在信任来源且校验一致时，前往「系统设置 → 隐私与安全性」，找到 Huh 对应的「仍要打开」。如系统提示应用已损坏或含恶意软件，请停止安装。[Apple 官方说明](https://support.apple.com/zh-cn/102445)
 
 ## 先用练习画面
 

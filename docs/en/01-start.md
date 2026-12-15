@@ -6,10 +6,25 @@
 
 **Apple silicon · macOS 15.2 or later.** This preview uses a local signature. It has no Apple Developer ID signature or Apple notarization.
 
+### Homebrew
+
+Install from the [project tap](https://github.com/RJ2045-PRC/homebrew-tap). Homebrew lists the major version (macOS 15). The app requires 15.2 or later.
+
+```zsh
+brew install --cask RJ2045-PRC/tap/huh
+```
+
+If Homebrew finds an existing Huh.app, you can keep using that copy. To switch, quit Huh?, back up your [records](08-privacy.md) and settings, then move the existing app to a backup folder before retrying. To update a Homebrew installation, run `brew update` followed by `brew upgrade --cask RJ2045-PRC/tap/huh`.
+
+### DMG or ZIP
+
 1. Download the [DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) or [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip) from the [release page](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0). Both contain the same app. You can also [build from source](11-development.md).
 2. In Terminal, type `shasum -a 256` followed by a space, drag the downloaded file into the window and press Return. Compare the result with the matching filename in [SHA256SUMS](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS). Stop if the values differ.
-3. Open the DMG or expand the ZIP. Drag **Huh.app** into **Applications** and open it there.
-4. If macOS cannot verify the developer, proceed only if you trust the source and have checked the download. After the first attempt, look for **System Settings → Privacy & Security → Open Anyway** for Huh. If macOS reports damage or malware, stop. [Apple’s guidance](https://support.apple.com/en-us/102445)
+3. Open the DMG or expand the ZIP. Drag **Huh.app** into **Applications**.
+
+### First launch
+
+Open Huh.app from Applications. If macOS cannot verify the developer, proceed only if you trust the source and have checked the download. After the first attempt, look for **System Settings → Privacy & Security → Open Anyway** for Huh. If macOS reports damage or malware, stop. [Apple’s guidance](https://support.apple.com/en-us/102445)
 
 ## Try the sample
 
