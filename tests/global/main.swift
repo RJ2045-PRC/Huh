@@ -256,7 +256,7 @@ func checkWheelContext(_ pack:SignalPack?,mixedCount:Int?=nil) throws {
 }
 try checkWheelContext(nil)
 
-let manifestURL=URL(fileURLWithPath:"packs/league/pack.json")
+let manifestURL=URL(fileURLWithPath:"mac/Resources/HuhLeague.json")
 let manifest=try SignalPack.read(manifestURL)
 do {
     let temp=archive.directory.appendingPathComponent("invalid-manifest.json")

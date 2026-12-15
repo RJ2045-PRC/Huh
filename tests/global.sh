@@ -5,7 +5,7 @@ mkdir -p .test/Testing
 tmp=$(mktemp -d "$PWD/.test/Testing/global.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 zsh mac/build-icons.sh "$tmp/icons" "$tmp"
-cp packs/league/pack.json "$tmp/HuhLeague.json"
+cp mac/Resources/HuhLeague.json "$tmp/HuhLeague.json"
 zsh mac/copy-guide.sh "$tmp"
 # Compile the same source set as the application, substituting the isolated entry point.
 sources=(mac/global/*.swift)

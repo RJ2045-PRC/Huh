@@ -10,7 +10,7 @@ bundle="$tmp/Huh.app"
 mkdir -p "$bundle/Contents/MacOS"
 zsh mac/build-icons.sh "$tmp/icons" "$bundle/Contents/Resources"
 # Migration metadata only. Images and audio remain in the user's external directory.
-cp packs/league/pack.json "$bundle/Contents/Resources/HuhLeague.json"
+cp mac/Resources/HuhLeague.json "$bundle/Contents/Resources/HuhLeague.json"
 zsh mac/copy-guide.sh "$bundle/Contents/Resources"
 swiftc -O -target "$(uname -m)-apple-macosx15.2" mac/global/*.swift -o "$bundle/Contents/MacOS/Huh"
 cat > "$bundle/Contents/Info.plist" <<PLIST
