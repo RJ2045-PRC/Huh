@@ -2,3 +2,8 @@
 .build/
 .test/
 .local-signing/
+*.dmg
+*.app/
+*.p12
+*.keychain-db
+.claude/worktrees/
