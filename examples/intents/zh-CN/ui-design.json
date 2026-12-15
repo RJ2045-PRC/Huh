@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "调整留白",
+      "instruction": "参照同页已有间距调整这一带的留白，保持相关控件对齐。",
+      "role": "target",
+      "link": false,
+      "surrounding": false,
+      "image": "image"
+    },
+    {
+      "name": "借鉴层级",
+      "instruction": "参照此处的对齐与视觉层级调整关联目标，沿用目标页面的组件和内容。",
+      "role": "reference",
+      "link": true,
+      "surrounding": false,
+      "image": "image"
+    },
+    {
+      "name": "保留控件位置",
+      "instruction": "保留控件在不同状态下的位置、可点击区域和键盘焦点顺序。",
+      "role": "keep",
+      "link": true,
+      "surrounding": false,
+      "image": "image"
+    },
+    {
+      "name": "检查可读性",
+      "instruction": "检查在支持的最小窗口下，标签、对比度和换行是否仍容易阅读。",
+      "role": "check",
+      "link": false,
+      "surrounding": false,
+      "image": "image"
+    }
+  ]
+}

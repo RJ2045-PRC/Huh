@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "id": "league",
+  "name": "外部八向",
+  "source": "旧版八向布局兼容清单。图标和音频由用户从本机提供。",
+  "wheel": [
+    "alert",
+    "push",
+    "confirm",
+    "all-in",
+    "assist",
+    "vision",
+    "ask",
+    "warded"
+  ],
+  "tick": "sounds/button.wav",
+  "signals": {
+    "alert": {
+      "label": "危险",
+      "icon": "textures/pingwheel_retreatrender.png",
+      "sound": "sounds/SRP_12.wav",
+      "effect": "pulse",
+      "preset": "risk"
+    },
+    "push": {
+      "label": "推进",
+      "icon": "textures/push.png",
+      "sound": "sounds/SRP_9.wav",
+      "effect": "ripple",
+      "preset": "next"
+    },
+    "confirm": {
+      "label": "正在路上",
+      "icon": "textures/omw.png",
+      "sound": "sounds/OnMyWay.wav",
+      "effect": "ripple",
+      "preset": "in-progress"
+    },
+    "all-in": {
+      "label": "全力进攻",
+      "icon": "textures/all_in.png",
+      "sound": "sounds/SRP_4.wav",
+      "effect": "pulse",
+      "preset": "priority"
+    },
+    "assist": {
+      "label": "请求协助",
+      "icon": "textures/assist_me.png",
+      "sound": "sounds/ComeHere.wav",
+      "effect": "ripple",
+      "preset": "clarify"
+    },
+    "vision": {
+      "label": "需要视野",
+      "icon": "textures/need_vision.png",
+      "sound": "sounds/SRP_7.wav",
+      "effect": "ripple",
+      "preset": "missing"
+    },
+    "ask": {
+      "label": "敌人消失",
+      "icon": "textures/enemy_missing.png",
+      "sound": "sounds/MIA.wav",
+      "effect": "rise",
+      "preset": "explain"
+    },
+    "warded": {
+      "label": "敌方视野",
+      "icon": "textures/pingwheel_enemyvisionrender.png",
+      "sound": "sounds/AreaIsWarded.wav",
+      "effect": "ripple",
+      "preset": "source"
+    },
+    "flag": {
+      "label": "普通信号",
+      "icon": "textures/generic_ping.png",
+      "sound": "sounds/Base.wav",
+      "effect": "ripple",
+      "preset": "record"
+    },
+    "bait": {
+      "label": "诱饵",
+      "icon": "textures/pingwheel_baitrender.png",
+      "sound": "sounds/SRP_11.wav",
+      "effect": "ripple",
+      "preset": "misleading"
+    },
+    "retreat": {
+      "label": "撤退",
+      "icon": "textures/pingwheel_retreatrender.png",
+      "sound": "sounds/Base.wav",
+      "effect": "pulse",
+      "preset": "pause"
+    },
+    "like": {
+      "label": "点赞",
+      "icon": "textures/emote_super_approved.png",
+      "sound": "sounds/ComeHere.wav",
+      "effect": "rise",
+      "preset": "approve"
+    },
+    "celebrate": {
+      "label": "庆祝",
+      "icon": "textures/emote_gg_heart.png",
+      "sound": "sounds/OnMyWay.wav",
+      "effect": "rise",
+      "preset": "milestone"
+    },
+    "cleared": {
+      "label": "视野已清",
+      "icon": "textures/vision_cleared.png",
+      "sound": "sounds/SRP_6.wav",
+      "effect": "ripple",
+      "preset": "verified"
+    },
+    "inverted": {
+      "label": "倒问号",
+      "icon": "textures/enemy_missing_flipped.png",
+      "sound": "sounds/MIA.wav",
+      "effect": "rise",
+      "preset": "reverse"
+    }
+  }
+}

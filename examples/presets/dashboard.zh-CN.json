@@ -1,0 +1,47 @@
+{
+  "format" : "huh.preset",
+  "policy" : {
+    "engine" : "结构化文本",
+    "expanded" : false,
+    "guide" : "核对所选数字和指标名称。",
+    "mode" : "均衡",
+    "model" : "",
+    "name" : "仪表盘核查",
+    "pictures" : "标注区域"
+  },
+  "profiles" : {
+    "native" : {
+      "mix" : {
+        "effects" : {
+
+        },
+        "extraIntents" : {
+
+        },
+        "icons" : {
+
+        },
+        "sounds" : {
+
+        }
+      },
+      "wheel" : {
+        "order" : [
+          "?",
+          "!",
+          "✓",
+          "⚑"
+        ],
+        "overrides" : {
+          "?" : {
+            "instruction" : "核对单位、对比周期和分母。",
+            "name" : "核对指标",
+            "role" : "核查"
+          }
+        }
+      }
+    }
+  },
+  "styleID" : "native",
+  "version" : 1
+}

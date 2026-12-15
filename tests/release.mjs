@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+
+const text = file => readFileSync(file, 'utf8')
+const json = file => JSON.parse(text(file))
+const guides = locale => readdirSync('docs/' + locale).filter(name => name.endsWith('.md')).sort()
+const pages = guides('en')
+assert.equal(pages.length, 12)
+assert.deepEqual(guides('zh-CN'), pages)
+const schema = json('docs/examples/intents.schema.json').properties
+const fields = schema.intents.items
+const documents = ['CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'docs/07-素材包.md']
+for (const locale of ['en', 'zh-CN']) {
+  const home = locale === 'en' ? 'README.md' : 'README.zh-CN.md'
+  documents.push(home, ...pages.map(page => join('docs', locale, page)))
+  const overview = text(home)
+  for (const component of ['hero.gif', 'flowchart LR', '03-review.png', '07-intent-import.png', 'huh-demo.mp4']) {
+    assert(overview.includes(component), home + ' missing ' + component)
+  }
+  for (const name of ['everyday', 'ui-design', 'coding', 'research', 'writing']) {
+    const path = join('examples/intents', locale, name + '.json')
+    const sample = json(path)
+    assert.equal(sample.format, schema.format.const)
+    assert.equal(sample.version, schema.version.const)
+    assert(sample.intents.length && statSync(path).size <= 1048576)
+    for (const item of sample.intents) {
+      assert.deepEqual(Object.keys(item).sort(), [...fields.required].sort())
+      assert(item.name.trim() && typeof item.instruction === 'string')
+      for (const key of ['role', 'image']) assert(fields.properties[key].enum.includes(item[key]), path)
+      for (const key of ['link', 'surrounding']) assert.equal(typeof item[key], 'boolean')
+    }
+  }
+  for (const demo of ['huh-demo', 'huh-intent-demo']) {
+    const base = join('docs/media', locale, demo)
+    assert(statSync(base + '.mp4').size > 0)
+    assert(text(base + '.srt').includes(' --> '))
+  }
+}
+
+let links = 0
+for (const file of documents) {
+  const content = text(file)
+  for (const match of content.matchAll(/\]\(([^)]+)\)|(?:src|href)="([^"]+)"/g)) {
+    const link = match[1] ?? match[2]
+    if (/^https?:\/\//.test(link)) continue
+    const [relative, fragment] = link.split('#')
+    const path = relative ? resolve(dirname(file), decodeURIComponent(relative.split('?')[0])) : file
+    assert(existsSync(path), file + ' → ' + link)
+    if (fragment) {
+      const headings = [...text(path).matchAll(/^#+ (.+)$/gm)]
+      assert(headings.some(h => h[1].toLowerCase().replaceAll(' ', '-') === fragment), link)
+    }
+    links++
+  }
+}
+for (const source of readdirSync('mac/global').filter(file => file.endsWith('.swift'))) {
+  const code = text(join('mac/global', source))
+  assert(!/\b(?:Text|Button|Label|TextField|Picker|Toggle)\("[\p{Script=Han}]/u.test(code),
+    'Check untranslated control in ' + source)
+}
+console.log(documents.length, 'documents,', links, 'local links, 10 intent packs and both demo pairs verified')

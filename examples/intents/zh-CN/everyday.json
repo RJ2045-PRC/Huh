@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "弄清含义",
+      "instruction": "用容易理解的话解释此处。定义会影响理解的术语。",
+      "role": "question",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "验证说法",
+      "instruction": "指出这里的具体说法和需要的验证依据。区分画面支持的结论与仍需核查的内容。",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "回头再看",
+      "instruction": "用一句话概括标记内容，记下之后需要回来看哪一个问题。",
+      "role": "bookmark",
+      "link": false,
+      "surrounding": false,
+      "image": "automatic"
+    },
+    {
+      "name": "比较选项",
+      "instruction": "用相同标准比较此选项和关联目标，指出会影响选择的差异。",
+      "role": "compare",
+      "link": true,
+      "surrounding": false,
+      "image": "automatic"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+1
+00:00:00,000 --> 00:00:04,000
+Point. Ping. Ask.
+
+2
+00:00:04,000 --> 00:00:08,000
+Start with Huh?’s built-in practice screen.
+
+3
+00:00:08,000 --> 00:00:13,167
+Point to the refund rate. Huh? selects the label and value.
+
+4
+00:00:13,167 --> 00:00:18,417
+Drag from the selection and choose an intent on the wheel.
+
+5
+00:00:18,417 --> 00:00:24,083
+Release to ping, then type a note.
+
+6
+00:00:24,083 --> 00:00:25,833
+In the same freeze, mark the sales card as a reference.
+
+7
+00:00:25,833 --> 00:00:31,833
+Each mark keeps its number, location, intent, and note. Return saves and copies the group.
+
+8
+00:00:31,833 --> 00:00:37,542
+The Annotation Library keeps the group. Select a numbered mark to highlight its note.
+
+9
+00:00:37,542 --> 00:00:40,750
+Open Preview and Edit to reuse an earlier group.
+
+10
+00:00:40,750 --> 00:00:48,958
+Review the assembled task, roles, links, and selected images.
+
+11
+00:00:48,958 --> 00:00:56,875
+Choose text only when appropriate. Copy and paste into your destination app.
+
+12
+00:00:56,875 --> 00:01:01,458
+Switch wheel presets as your task changes.
+
+13
+00:01:01,458 --> 00:01:06,875
+Bind an intent to a direction in the wheel editor.
+
+14
+00:01:06,875 --> 00:01:12,125
+Edit, reuse, and import reusable instructions in the Intent Library.
+
+15
+00:01:12,125 --> 00:01:15,625
+Huh? for macOS

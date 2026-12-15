@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Huh? Intent Library v1",
+  "description": "Share one or more intent templates in a UTF-8 JSON file of at most 1 MiB. Huh? validates name and instruction lengths in extended grapheme clusters.",
+  "type": "object",
+  "required": ["format", "version", "intents"],
+  "properties": {
+    "format": { "const": "huh.intents" },
+    "version": { "const": 1 },
+    "intents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "instruction", "role", "link", "surrounding", "image"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "1–24 characters after trimming. Control characters are invalid. Use a distinct name for each intent."
+          },
+          "instruction": {
+            "type": "string",
+            "description": "What the receiving AI should do at the marked position. Up to 500 characters. An empty string is allowed."
+          },
+          "role": {
+            "enum": ["note", "question", "check", "target", "reference", "keep", "compare", "avoid", "bookmark"]
+          },
+          "link": {
+            "type": "boolean",
+            "description": "Suggest an association when the handoff has exactly one target."
+          },
+          "surrounding": {
+            "type": "boolean",
+            "description": "Prefer to attach the local text block when sharing the full screen."
+          },
+          "image": {
+            "enum": ["automatic", "text", "image"],
+            "description": "Automatic, prefer text, or prefer an image."
+          }
+        }
+      }
+    }
+  }
+}

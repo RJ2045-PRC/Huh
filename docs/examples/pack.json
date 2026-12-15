@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "study-notes",
+  "name": "阅读标注",
+  "source": "自制图标与音效，请按实际来源修改",
+  "wheel": ["ask", "alert", "confirm", "flag"],
+  "signals": {
+    "ask":     { "label": "提问", "icon": "textures/ask.png",     "sound": "sounds/ask.wav" },
+    "alert":   { "label": "注意", "icon": "textures/alert.png",   "sound": "sounds/alert.wav" },
+    "confirm": { "label": "确认", "icon": "textures/confirm.png", "sound": "sounds/confirm.wav" },
+    "flag":    { "label": "标记", "icon": "textures/flag.png",    "sound": "sounds/flag.wav" }
+  }
+}

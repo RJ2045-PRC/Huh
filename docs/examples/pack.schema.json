@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Huh? Asset Pack v1",
+  "type": "object",
+  "required": ["version", "id", "name", "source", "wheel", "signals"],
+  "properties": {
+    "version": {"const": 1},
+    "id": {"$ref": "#/$defs/id", "not": {"const": "native"}},
+    "name": {"type": "string", "pattern": "\\S", "maxLength": 40},
+    "source": {"type": "string", "pattern": "\\S"},
+    "wheel": {
+      "type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"},
+      "oneOf": [{"minItems": 4, "maxItems": 4}, {"minItems": 8, "maxItems": 8}]
+    },
+    "tick": {"$ref": "#/$defs/sound"},
+    "signals": {
+      "type": "object", "maxProperties": 64, "minProperties": 4,
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "type": "object", "required": ["label"],
+        "anyOf": [{"required": ["icon"]}, {"required": ["sound"]}],
+        "properties": {
+          "label": {"type": "string", "maxLength": 8, "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"},
+          "icon": {"type": "string", "pattern": "^textures/[A-Za-z0-9_-]+\\.png$"},
+          "sound": {"$ref": "#/$defs/sound"},
+          "effect": {"enum": ["ripple", "rise", "pulse"]},
+          "preset": {"enum": ["record", "misleading", "pause", "approve", "milestone", "verified", "reverse", "risk", "next", "in-progress", "priority", "clarify", "missing", "explain", "source"]}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,47}$"},
+    "sound": {"type": "string", "pattern": "^sounds/[A-Za-z0-9_-]+\\.wav$"}
+  }
+}

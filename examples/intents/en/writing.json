@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "Tighten This Passage",
+      "instruction": "Rewrite the marked passage more directly. Keep the factual claims, qualifications and intended meaning.",
+      "role": "target",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Define the Term",
+      "instruction": "Explain the term at first use in language suited to the intended reader. Keep the original technical meaning.",
+      "role": "target",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Check the Support",
+      "instruction": "Identify which part of the sentence needs evidence. Describe the source or observation that would support it.",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Preserve the Voice",
+      "instruction": "Use the marked passage as a tone reference for the linked revision. Keep the revised passage consistent with the author's diction.",
+      "role": "reference",
+      "link": true,
+      "surrounding": true,
+      "image": "text"
+    }
+  ]
+}

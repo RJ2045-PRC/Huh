@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "Assess the Evidence",
+      "instruction": "Identify the primary evidence for this claim and assess whether the measured outcome supports its scope.",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Extract a Result",
+      "instruction": "Record the reported value, unit, test condition, uncertainty and comparison baseline where available.",
+      "role": "note",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Compare Methods",
+      "instruction": "Compare this method with the linked target using the same inputs, experimental conditions and evaluation criteria.",
+      "role": "compare",
+      "link": true,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Identify Limits",
+      "instruction": "Identify assumptions and missing validation behind the marked result. State where it could be applied based on the evidence.",
+      "role": "question",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "Clarify Meaning",
+      "instruction": "Explain this in plain language. Define any term that changes how I should read the marked content.",
+      "role": "question",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Verify a Claim",
+      "instruction": "Identify the claim and what would verify it. Distinguish what the visible material supports from what still needs a source.",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Revisit Later",
+      "instruction": "Summarize what I marked in one sentence and record the question to return to later.",
+      "role": "bookmark",
+      "link": false,
+      "surrounding": false,
+      "image": "automatic"
+    },
+    {
+      "name": "Compare Options",
+      "instruction": "Compare this option with the linked target on the same criteria. Surface the differences that could change the choice.",
+      "role": "compare",
+      "link": true,
+      "surrounding": false,
+      "image": "automatic"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "Tune Spacing",
+      "instruction": "Refine the whitespace around this element using the spacing already present nearby. Keep related controls aligned.",
+      "role": "target",
+      "link": false,
+      "surrounding": false,
+      "image": "image"
+    },
+    {
+      "name": "Use Layout Reference",
+      "instruction": "Use this as a reference for alignment and hierarchy at the linked target. Adapt it to the target's components and content.",
+      "role": "reference",
+      "link": true,
+      "surrounding": false,
+      "image": "image"
+    },
+    {
+      "name": "Keep Interaction",
+      "instruction": "Keep the marked control in the same place across states. Preserve its hit area and keyboard focus order.",
+      "role": "keep",
+      "link": true,
+      "surrounding": false,
+      "image": "image"
+    },
+    {
+      "name": "Check Readability",
+      "instruction": "Check if the label, contrast and text wrapping keep this control easy to read at the smallest supported window size.",
+      "role": "check",
+      "link": false,
+      "surrounding": false,
+      "image": "image"
+    }
+  ]
+}

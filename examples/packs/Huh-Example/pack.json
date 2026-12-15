@@ -1,0 +1,34 @@
+{
+  "id": "huh-example",
+  "name": "Four-way example",
+  "signals": {
+    "alert": {
+      "icon": "textures/alert.png",
+      "label": "Alert",
+      "sound": "sounds/alert.wav"
+    },
+    "ask": {
+      "icon": "textures/ask.png",
+      "label": "Ask",
+      "sound": "sounds/ask.wav"
+    },
+    "confirm": {
+      "icon": "textures/confirm.png",
+      "label": "Confirm",
+      "sound": "sounds/confirm.wav"
+    },
+    "flag": {
+      "icon": "textures/flag.png",
+      "label": "Flag",
+      "sound": "sounds/flag.wav"
+    }
+  },
+  "source": "Huh? original glyphs and synthesized tones",
+  "version": 1,
+  "wheel": [
+    "ask",
+    "alert",
+    "confirm",
+    "flag"
+  ]
+}

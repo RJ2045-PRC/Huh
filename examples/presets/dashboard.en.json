@@ -1,0 +1,47 @@
+{
+  "format" : "huh.preset",
+  "policy" : {
+    "engine" : "结构化文本",
+    "expanded" : false,
+    "guide" : "Check the highlighted figures against their labels.",
+    "mode" : "均衡",
+    "model" : "",
+    "name" : "Dashboard review",
+    "pictures" : "标注区域"
+  },
+  "profiles" : {
+    "native" : {
+      "mix" : {
+        "effects" : {
+
+        },
+        "extraIntents" : {
+
+        },
+        "icons" : {
+
+        },
+        "sounds" : {
+
+        }
+      },
+      "wheel" : {
+        "order" : [
+          "?",
+          "!",
+          "✓",
+          "⚑"
+        ],
+        "overrides" : {
+          "?" : {
+            "instruction" : "Check units, comparison period and denominator.",
+            "name" : "Check metrics",
+            "role" : "核查"
+          }
+        }
+      }
+    }
+  },
+  "styleID" : "native",
+  "version" : 1
+}

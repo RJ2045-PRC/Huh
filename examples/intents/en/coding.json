@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "Trace Behavior",
+      "instruction": "Trace the marked code through its callers. Explain what triggers it, which state it reads and what it changes.",
+      "role": "question",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Find Regression",
+      "instruction": "Find the smallest input or state that reproduces the described wrong behavior. Check the path through the normal entry point.",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Simplify Code",
+      "instruction": "Simplify this section while preserving its observable behavior and the cases supported by existing callers.",
+      "role": "target",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "Cover the Edge Case",
+      "instruction": "Check the tests for this boundary case and propose the smallest check that would catch a regression.",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    }
+  ]
+}

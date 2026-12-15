@@ -1,0 +1,22 @@
+# 一个标注如何到达剪贴板
+
+[中文首页](../../README.zh-CN.md) · [全部指南](../../README.zh-CN.md#使用指南) · [English](../en/10-architecture.md)
+
+```mermaid
+flowchart TD
+  A[快捷键或菜单] --> B[定格显示器]
+  B --> C[本机识别文字]
+  B --> D[手动框选]
+  C --> E[编辑标注草稿]
+  D --> E
+  E --> F[按组保存原图和标注]
+  F --> G[核对角色和图片范围]
+  G --> H[正文和本机路径]
+  G --> I[临时插件引用]
+  H --> J[用户粘贴]
+  I --> J
+```
+
+[应用入口](../../mac/global/main.swift)管理菜单、窗口和截取。[定格界面](../../mac/global/Overlay.swift)在按下鼠标时锁定目标。[模型](../../mac/global/Models.swift)整理 Vision 识别结果，将一组内容保存为 `mark.json`、按需生成的 `others.json` 和共享原图。[窗口快照](../../mac/global/WindowSnapshot.swift)核查窗口身份和可见像素。
+
+[正文](../../mac/global/Context.swift)组织角色、关联和材料。[复制](../../mac/global/Clipboard.swift)按所选范围生成图片。[插件](../../mac/global/PluginShare.swift)通过标准输入输出提供读码工具。[语言层](../../mac/global/Language.swift)分别处理界面、自动生成的指令和持久化数据。

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "study-notes",
+  "name": "Reading notes",
+  "source": "Original icons and sounds. Replace with your actual credits.",
+  "wheel": ["ask", "alert", "confirm", "flag"],
+  "signals": {
+    "ask":     { "label": "Ask", "icon": "textures/ask.png",     "sound": "sounds/ask.wav" },
+    "alert":   { "label": "Alert", "icon": "textures/alert.png",   "sound": "sounds/alert.wav" },
+    "confirm": { "label": "Confirm", "icon": "textures/confirm.png", "sound": "sounds/confirm.wav" },
+    "flag":    { "label": "Flag", "icon": "textures/flag.png",    "sound": "sounds/flag.wav" }
+  }
+}

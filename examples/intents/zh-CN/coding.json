@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "追踪调用",
+      "instruction": "沿调用方追踪这段代码，说明触发条件、读取的状态和产生的变化。",
+      "role": "question",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "定位回归",
+      "instruction": "找出能复现所述错误行为的最小输入或状态，沿用户实际使用的入口核对。",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "简化代码",
+      "instruction": "简化此处代码，保留可观察行为和已有调用方支持的输入情况。",
+      "role": "target",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "覆盖边界场景",
+      "instruction": "查看测试是否覆盖这个边界，提出能发现回归的最小检查。",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    }
+  ]
+}

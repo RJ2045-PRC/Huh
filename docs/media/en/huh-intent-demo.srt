@@ -1,0 +1,27 @@
+1
+00:00:00,000 --> 00:00:03,792
+Open the Intent Library to set up reusable instructions.
+
+2
+00:00:03,792 --> 00:00:08,500
+Give your agent the creation instructions, or use an existing JSON file.
+
+3
+00:00:08,500 --> 00:00:13,292
+Open Import and choose or drop a file.
+
+4
+00:00:13,292 --> 00:00:19,583
+Check the names, roles, and instructions before importing.
+
+5
+00:00:19,583 --> 00:00:22,792
+The new intents appear in the library.
+
+6
+00:00:22,792 --> 00:00:28,000
+Select a signal and bind Check Baseline to it.
+
+7
+00:00:28,000 --> 00:00:32,583
+The wheel uses that intent in the next freeze.

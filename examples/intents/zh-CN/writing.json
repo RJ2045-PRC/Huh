@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "压缩这段文字",
+      "instruction": "把标记段落写得更直接，保留事实、限定条件和原意。",
+      "role": "target",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "补充术语定义",
+      "instruction": "在首次出现处用目标读者容易理解的表达解释术语，保留专业含义。",
+      "role": "target",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "检查论点支撑",
+      "instruction": "指出句子中哪一部分需要证据，说明应引用什么来源或观察结果。",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "参照作者语气",
+      "instruction": "修改关联段落时参考此处语气，保持与作者的选词习惯一致。",
+      "role": "reference",
+      "link": true,
+      "surrounding": true,
+      "image": "text"
+    }
+  ]
+}

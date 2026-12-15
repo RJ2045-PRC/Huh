@@ -1,0 +1,38 @@
+{
+  "format": "huh.intents",
+  "version": 1,
+  "intents": [
+    {
+      "name": "评估论据",
+      "instruction": "查明支持此处主张的一手证据，判断实际测量结果能支持多大的结论范围。",
+      "role": "check",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "摘录结果",
+      "instruction": "记录报告中的数值、单位、测试工况、不确定性和比较基准，缺失项标明未报告。",
+      "role": "note",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "对照方法",
+      "instruction": "按相同的输入、实验工况和评价标准，对照此方法与关联目标。",
+      "role": "compare",
+      "link": true,
+      "surrounding": true,
+      "image": "text"
+    },
+    {
+      "name": "识别适用边界",
+      "instruction": "检查该结果依赖的假设和缺少的验证，依据现有证据指出可以应用的范围。",
+      "role": "question",
+      "link": false,
+      "surrounding": true,
+      "image": "text"
+    }
+  ]
+}
