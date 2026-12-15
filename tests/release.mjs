@@ -10,11 +10,29 @@ assert.equal(pages.length, 12)
 assert.deepEqual(guides('zh-CN'), pages)
 const schema = json('docs/examples/intents.schema.json').properties
 const fields = schema.intents.items
-const documents = ['CHANGELOG.md', '.github/CONTRIBUTING.md', '.github/SECURITY.md', 'docs/07-素材包.md']
+const version = text('VERSION').trim()
+assert.match(version, /^\d+\.\d+\.\d+$/)
+const releases = 'https://github.com/RJ2045-PRC/Huh/releases'
+const tag = 'v' + version
+assert(text('CHANGELOG.md').includes(releases + '/tag/' + tag + ')'), 'Missing release in CHANGELOG')
+if (process.env.GITHUB_REF_TYPE === 'tag') assert.equal(process.env.GITHUB_REF_NAME, tag)
+const documents = [
+  'AGENTS.md', 'CHANGELOG.md', '.github/CONTRIBUTING.md', '.github/SECURITY.md', 'examples/README.md',
+  ...readdirSync('docs').filter(name => name.endsWith('.md')).map(name => join('docs', name))
+]
+if (existsSync('CLAUDE.md')) documents.push('CLAUDE.md')
 for (const locale of ['en', 'zh-CN']) {
   const home = locale === 'en' ? 'README.md' : 'README.zh-CN.md'
   documents.push(home, ...pages.map(page => join('docs', locale, page)))
   const overview = text(home)
+  for (const file of [home, join('docs', locale, '01-start.md')]) {
+    const guide = text(file)
+    assert(guide.includes('brew install --cask RJ2045-PRC/tap/huh'), file + ' missing Homebrew install')
+    for (const ext of ['zip', 'dmg']) {
+      const url = releases + '/download/' + tag + '/Huh-' + version + '-macOS-arm64.' + ext
+      assert(guide.includes(url), file + ' missing ' + url)
+    }
+  }
   for (const component of ['hero.gif', 'flowchart LR', '03-review.png', '07-intent-import.png', 'huh-demo.mp4']) {
     assert(overview.includes(component), home + ' missing ' + component)
   }
@@ -49,7 +67,7 @@ for (const file of documents) {
     assert(existsSync(path), file + ' → ' + link)
     if (fragment) {
       const headings = [...text(path).matchAll(/^#+ (.+)$/gm)]
-      assert(headings.some(h => h[1].toLowerCase().replaceAll(' ', '-') === fragment), link)
+      assert(headings.some(h => h[1].toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-') === fragment), link)
     }
     links++
   }
