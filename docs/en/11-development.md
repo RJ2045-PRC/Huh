@@ -21,3 +21,9 @@ node tests/codex-plugin.mjs "$PWD/.build/Preview/Huh.app/Contents/MacOS/Huh"
 ```
 
 Use Node 22+ for repository checks. The final test also needs the Codex CLI. Run signing commands one at a time. The app tests use a synthetic screen and isolated records on a logged-in Mac. Separately verify screen access, real window capture, file pickers and paste. See [release checks](12-release.md).
+
+## Working on the settings window
+
+The [test entry point](../../tests/global/main.swift) runs scenarios in order. For changes to [settings](10-architecture.md#settings), start with [shortcuts](../../tests/global/ShortcutChecks.swift), [window navigation](../../tests/global/SettingsNavigationChecks.swift) and the [preset gallery](../../tests/global/GalleryNavigationChecks.swift). Add checks alongside the affected behavior.
+
+Run [`zsh tests/resize.sh`](../../tests/resize.sh) separately to measure window resizing with a synthetic screen. It disables shortcut registration and the startup screen access check in a temporary copy of Preferences. The script removes its own temporary directory on exit. Keep app builds, signing identities and Git checkouts separate from disposable test files.
