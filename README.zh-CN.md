@@ -3,7 +3,7 @@
 <p align="center"><strong>指到哪里，问到哪里。</strong><br>
 定格 Mac 屏幕，指向想问的几处内容，把问题、上下文和编号一起粘贴给 AI。</p>
 <p align="center">
-<a href="README.md">English</a> · 简体中文　 ·　<a href="docs/zh-CN/01-start.md">开始使用</a>　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases">版本下载</a>
+<a href="README.md">English</a> · 简体中文　 ·　<a href="docs/zh-CN/01-start.md">开始使用</a>　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0">下载 v0.1.0</a>
 </p>
 
 [![定格仪表盘，标出退款率，预览整组请求](docs/media/zh-CN/hero.gif)](docs/media/zh-CN/huh-demo.mp4?raw=true)
@@ -46,7 +46,10 @@ flowchart LR
 
 ## 在你的 Mac 上试用
 
-v0.1.0 预览版面向 Apple 芯片 Mac，支持 macOS 15.2 及以上版本。安装 Xcode 命令行工具后，在仓库根目录运行以下命令。
+**[下载 DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) · [下载 ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip) · [校验值](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS)**
+适用于 Apple 芯片 Mac，需 macOS 15.2 或更高版本。试玩版使用本地签名，未经 Apple 公证，首次启动可能被 macOS 拦截。[查看校验与安装步骤](docs/zh-CN/01-start.md)
+
+如需从源码构建，安装 Xcode 命令行工具后，在仓库根目录运行以下命令。
 
 ```zsh
 zsh mac/build-global.sh "$PWD/.build/Preview/Huh.app"

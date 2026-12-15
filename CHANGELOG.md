@@ -1,6 +1,6 @@
 # Huh? for macOS
 
-## 0.1.0 · Release candidate / 发布候选
+## 0.1.0 · [Public preview / 公开试玩版](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0)
 
 - Freeze a display, mark several locations and review them together with numbered images. Save locally and paste into your chosen AI chat.
 - Switch the interface and generated AI instructions independently between English and Simplified Chinese.

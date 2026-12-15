@@ -2,7 +2,14 @@
 
 [Home](../../README.md) · [All guides](../../README.md#guides) · [简体中文](../zh-CN/01-start.md)
 
-Huh? runs on macOS 15.2 or later. The first candidate targets Apple silicon. For this preview, [build the app locally](11-development.md). If you have a verified release, move Huh.app to Applications and open it from there before setting up integrations.
+## Install v0.1.0
+
+**Apple silicon · macOS 15.2 or later.** This preview uses a local signature. It has no Apple Developer ID signature or Apple notarization.
+
+1. Download the [DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) or [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip) from the [release page](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0). Both contain the same app. You can also [build from source](11-development.md).
+2. In Terminal, type `shasum -a 256` followed by a space, drag the downloaded file into the window and press Return. Compare the result with the matching filename in [SHA256SUMS](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS). Stop if the values differ.
+3. Open the DMG or expand the ZIP. Drag **Huh.app** into **Applications** and open it there.
+4. If macOS cannot verify the developer, proceed only if you trust the source and have checked the download. After the first attempt, look for **System Settings → Privacy & Security → Open Anyway** for Huh. If macOS reports damage or malware, stop. [Apple’s guidance](https://support.apple.com/en-us/102445)
 
 ## Try the sample
 

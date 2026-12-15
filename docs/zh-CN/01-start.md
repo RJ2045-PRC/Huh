@@ -2,7 +2,14 @@
 
 [中文首页](../../README.zh-CN.md) · [全部指南](../../README.zh-CN.md#使用指南) · [English](../en/01-start.md)
 
-首版候选面向 Apple 芯片 Mac，需要 macOS 15.2 或更高版本。预览阶段可按[本机构建指南](11-development.md)启动。如果已取得验证过的发布包，先把 Huh.app 放进「应用程序」，再打开并配置插件。
+## 安装 v0.1.0
+
+**适用于 Apple 芯片 Mac，需 macOS 15.2 或更高版本。** 试玩版使用本地签名，没有 Apple Developer ID 签名，也未经 Apple 公证。
+
+1. 在[发布页](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0)下载 [DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) 或 [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip)，任选其一即可。也可以[从源码构建](11-development.md)。
+2. 打开「终端」，输入 `shasum -a 256`，加一个空格，把下载的文件拖入终端窗口并按回车。在 [SHA256SUMS](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS) 中找到同名文件，比对校验值。如不一致，请停止安装。
+3. 打开 DMG 或解压 ZIP，把 **Huh.app** 拖入「应用程序」，再从那里打开。
+4. 如果 macOS 提示无法验证开发者，仅在信任来源且校验一致时，前往「系统设置 → 隐私与安全性」，找到 Huh 对应的「仍要打开」。如系统提示应用已损坏或含恶意软件，请停止安装。[Apple 官方说明](https://support.apple.com/zh-cn/102445)
 
 ## 先用练习画面
 
