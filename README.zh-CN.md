@@ -3,7 +3,7 @@
 <p align="center"><strong>指到哪里，问到哪里。</strong><br>
 定格 Mac 屏幕，指向想问的几处内容，把问题、上下文和编号一起粘贴给 AI。</p>
 <p align="center">
-<a href="README.md">English</a> · 简体中文　 ·　<a href="docs/zh-CN/01-start.md">开始使用</a>　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0">下载 v0.1.0</a>
+<a href="README.md">English</a> · 简体中文　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0">下载 v0.1.0</a>
 </p>
 
 **使用 Homebrew 安装** · Apple 芯片 · macOS 15.2+ · 未公证试玩版
@@ -11,6 +11,8 @@
 ```zsh
 brew install --cask RJ2045-PRC/tap/huh
 ```
+
+[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [下载 DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip) · [校验值](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS) · [安装指南](docs/zh-CN/01-start.md)
 
 [![定格仪表盘，标出退款率，预览整组请求](docs/media/zh-CN/hero.gif)](docs/media/zh-CN/huh-demo.mp4?raw=true)
 
@@ -51,9 +53,6 @@ flowchart LR
 [观看意图定制 · 33 秒](docs/media/zh-CN/huh-intent-demo.mp4?raw=true) · [五套意图模板](examples/intents/zh-CN) · [仪表盘预设](examples/presets/dashboard.zh-CN.json) · [图标和音效包](examples/packs/Huh-Example)
 
 ## 在你的 Mac 上试用
-
-**[下载 DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) · [下载 ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip) · [校验值](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS)**
-适用于 Apple 芯片 Mac，需 macOS 15.2 或更高版本。试玩版使用本地签名，未经 Apple 公证，首次启动可能被 macOS 拦截。[查看校验与安装步骤](docs/zh-CN/01-start.md)
 
 如需从源码构建，安装 Xcode 命令行工具后，在仓库根目录运行以下命令。
 
