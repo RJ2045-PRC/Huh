@@ -5,12 +5,13 @@ mkdir -p .test/Testing
 # Profile an isolated copy with real HomeView and a synthetic screen. No hotkey or screen access.
 
 tmp=$(mktemp -d "$PWD/.test/Testing/resize.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
 echo "Isolated benchmark: $tmp"
 zsh mac/build-icons.sh "$tmp/icons" "$tmp"
 cp mac/global/*.swift "$tmp/"
 cd "$tmp"
-sed -i '' '/^        change(shortcut)$/d; s/granted = CGPreflightScreenCaptureAccess()/granted = true/' Settings.swift
-if grep -Eq 'change\(shortcut\)|granted = CGPreflightScreenCaptureAccess' Settings.swift; then
+sed -i '' '/^        change(shortcut)$/d; s/granted = CGPreflightScreenCaptureAccess()/granted = true/' Preferences.swift
+if grep -Eq 'change\(shortcut\)|granted = CGPreflightScreenCaptureAccess' Preferences.swift; then
   echo "Check fixture isolation before profiling." >&2
   exit 1
 fi
