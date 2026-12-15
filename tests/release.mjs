@@ -25,6 +25,7 @@ for (const locale of ['en', 'zh-CN']) {
   const home = locale === 'en' ? 'README.md' : 'README.zh-CN.md'
   documents.push(home, ...pages.map(page => join('docs', locale, page)))
   const overview = text(home)
+  assert(overview.includes('(https://github.com/RJ2045-PRC/homebrew-tap)'), home + ' missing tap link')
   for (const file of [home, join('docs', locale, '01-start.md')]) {
     const guide = text(file)
     assert(guide.includes('brew install --cask RJ2045-PRC/tap/huh'), file + ' missing Homebrew install')
