@@ -1,0 +1,23 @@
+name: macOS checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check bilingual docs and examples
+        run: node tests/release.mjs
+      - name: Compile application and test entry points
+        shell: zsh {0}
+        run: |
+          set -euo pipefail
+          zsh mac/build-icons.sh "$RUNNER_TEMP/icons" "$RUNNER_TEMP/resources"
+          zsh mac/copy-guide.sh "$RUNNER_TEMP/resources"
+          sources=(mac/global/*.swift)
+          swiftc -target "$(uname -m)-apple-macosx15.2" "${sources[@]}" -o "$RUNNER_TEMP/Huh"
+          swiftc -typecheck -target "$(uname -m)-apple-macosx15.2" "${(@)sources:#mac/global/main.swift}" tests/global/*.swift
