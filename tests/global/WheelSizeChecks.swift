@@ -101,7 +101,6 @@ func checkWheelSize() {
     view.addSubview(eightWheel)
     eightWheel.present()
     eightWheel.select(eight.slots[2])
-    RunLoop.main.run(until:Date().addingTimeInterval(0.23))
     func bitmap()->NSBitmapImageRep {
         let raster=eightWheel.bitmapImageRepForCachingDisplay(in:eightWheel.bounds)!
         eightWheel.cacheDisplay(in:eightWheel.bounds,to:raster)
@@ -112,11 +111,21 @@ func checkWheelSize() {
         return raster.colorAt(x:raster.pixelsWide/2+Int((offset.x*scale).rounded()),
                               y:raster.pixelsHigh/2+Int((offset.y*scale).rounded()))!.alphaComponent
     }
-    let floating=bitmap()
-    precondition(alpha(floating,.zero)<0.05)
-    for index in eight.slots.indices {
+    let offsets=eight.slots.indices.map { index in
         let angle=CGFloat(index)*compact.angleStep
-        let offset=CGPoint(x:compact.orbit*sin(angle),y:compact.orbit*cos(angle))
+        return CGPoint(x:compact.orbit*sin(angle),y:compact.orbit*cos(angle))
+    }
+    // A busy main loop can miss the opening animation's last timer tick.
+    // Require all eight buttons in the same frame, with a bounded wait.
+    let deadline=ProcessInfo.processInfo.systemUptime+1
+    RunLoop.main.run(until:Date().addingTimeInterval(0.23))
+    var floating=bitmap()
+    while ProcessInfo.processInfo.systemUptime<deadline && offsets.contains(where:{ alpha(floating,$0)<=0.9 }) {
+        RunLoop.main.run(until:Date().addingTimeInterval(1.0/60))
+        floating=bitmap()
+    }
+    precondition(alpha(floating,.zero)<0.05)
+    for offset in offsets {
         precondition(alpha(floating,offset)>0.9)
     }
     eightWheel.changeLook(.radial)
