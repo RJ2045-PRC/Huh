@@ -3,7 +3,7 @@
 <p align="center"><strong>Point. Ping. Ask.</strong><br>
 Mark what you see on your Mac and paste the question, context and numbered references into your AI chat.</p>
 <p align="center">
-English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/en/01-start.md">Get started</a>　 ·　<a href="docs/media/en/huh-demo.mp4?raw=true">Watch the demo · 76 s</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0">Download v0.1.0</a>
+English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/media/en/huh-demo.mp4?raw=true">Watch the demo · 76 s</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0">Download v0.1.0</a>
 </p>
 
 **Install with Homebrew** · Apple silicon · macOS 15.2+ · Unnotarized preview
@@ -11,6 +11,8 @@ English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/en/0
 ```zsh
 brew install --cask RJ2045-PRC/tap/huh
 ```
+
+[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [Download DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip) · [Checksums](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS) · [Installation guide](docs/en/01-start.md)
 
 [![Freeze a dashboard, mark the refund rate and review the grouped request](docs/media/en/hero.gif)](docs/media/en/huh-demo.mp4?raw=true)
 
@@ -51,9 +53,6 @@ While reading a paper, ask for an explanation. While reviewing a report, ask for
 [Watch the intent workflow · 33 s](docs/media/en/huh-intent-demo.mp4?raw=true) · [Five intent packs](examples/intents/en) · [Dashboard preset](examples/presets/dashboard.en.json) · [Icon and sound pack](examples/packs/Huh-Example)
 
 ## Try it on your Mac
-
-**[Download the DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip) · [Checksums](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS)**
-Apple silicon · macOS 15.2 or later. This public preview is locally signed and has no Apple notarization. macOS may block the first launch. [Check the download and install Huh?](docs/en/01-start.md)
 
 To build from source, install the Xcode command line tools and run these commands from the repository root.
 
