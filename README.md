@@ -6,6 +6,12 @@ Mark what you see on your Mac and paste the question, context and numbered refer
 English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/en/01-start.md">Get started</a>　 ·　<a href="docs/media/en/huh-demo.mp4?raw=true">Watch the demo · 76 s</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0">Download v0.1.0</a>
 </p>
 
+**Install with Homebrew** · Apple silicon · macOS 15.2+ · Unnotarized preview
+
+```zsh
+brew install --cask RJ2045-PRC/tap/huh
+```
+
 [![Freeze a dashboard, mark the refund rate and review the grouped request](docs/media/en/hero.gif)](docs/media/en/huh-demo.mp4?raw=true)
 
 ## “Why did this number go up?”
