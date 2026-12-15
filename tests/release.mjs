@@ -10,7 +10,7 @@ assert.equal(pages.length, 12)
 assert.deepEqual(guides('zh-CN'), pages)
 const schema = json('docs/examples/intents.schema.json').properties
 const fields = schema.intents.items
-const documents = ['CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'docs/07-素材包.md']
+const documents = ['CHANGELOG.md', '.github/CONTRIBUTING.md', '.github/SECURITY.md', 'docs/07-素材包.md']
 for (const locale of ['en', 'zh-CN']) {
   const home = locale === 'en' ? 'README.md' : 'README.zh-CN.md'
   documents.push(home, ...pages.map(page => join('docs', locale, page)))

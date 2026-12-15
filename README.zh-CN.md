@@ -67,4 +67,4 @@ open .build/Preview/Huh.app
 | [图标与音效](docs/zh-CN/07-packs.md) | [隐私与存储](docs/zh-CN/08-privacy.md) | [常见问题](docs/zh-CN/09-help.md) |
 | [架构](docs/zh-CN/10-architecture.md) | [构建与测试](docs/zh-CN/11-development.md) | [发布与回退](docs/zh-CN/12-release.md) |
 
-[版本记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [MIT](LICENSE)
+[版本记录](CHANGELOG.md) · [参与贡献](.github/CONTRIBUTING.md) · [安全反馈](.github/SECURITY.md) · [MIT](LICENSE)

@@ -67,4 +67,4 @@ Start with **Practice** using the built-in dashboard. The videos show this pract
 | [Icons and sounds](docs/en/07-packs.md) | [Privacy and storage](docs/en/08-privacy.md) | [Troubleshooting](docs/en/09-help.md) |
 | [Architecture](docs/en/10-architecture.md) | [Build and test](docs/en/11-development.md) | [Release and recovery](docs/en/12-release.md) |
 
-[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [MIT](LICENSE)
+[Changelog](CHANGELOG.md) · [Contributing](.github/CONTRIBUTING.md) · [Report a security issue](.github/SECURITY.md) · [MIT](LICENSE)
