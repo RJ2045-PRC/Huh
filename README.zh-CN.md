@@ -6,6 +6,12 @@
 <a href="README.md">English</a> · 简体中文　 ·　<a href="docs/zh-CN/01-start.md">开始使用</a>　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0">下载 v0.1.0</a>
 </p>
 
+**使用 Homebrew 安装** · Apple 芯片 · macOS 15.2+ · 未公证试玩版
+
+```zsh
+brew install --cask RJ2045-PRC/tap/huh
+```
+
 [![定格仪表盘，标出退款率，预览整组请求](docs/media/zh-CN/hero.gif)](docs/media/zh-CN/huh-demo.mp4?raw=true)
 
 ## “这个数为什么涨了？”
