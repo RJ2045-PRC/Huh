@@ -155,6 +155,15 @@ struct Mark: Codable {
     var windowRect:CGRect?
     var windowFragment:WindowFragment?
     var sourceAppVerified:Bool?
+    var source:CapturedSource?
+    var captureID:UUID?
+    var capturedAt:Date?
+    var markID:UUID?
+    var presetID:UUID?
+    var sourceEvidence:CapturedSource? {
+        guard verifiedApp != nil, let source, source.hasDetails else { return nil }
+        return source
+    }
     // Pre-window records tagged the entire frame with the frontmost app.
     var verifiedApp:String? {
         guard sourceAppVerified == true,let name=sourceApp?.trimmingCharacters(in:.whitespacesAndNewlines),

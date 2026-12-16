@@ -12,7 +12,7 @@ zsh mac/build-icons.sh "$tmp/icons" "$bundle/Contents/Resources"
 # Migration metadata only. Images and audio remain in the user's external directory.
 cp mac/Resources/HuhLeague.json "$bundle/Contents/Resources/HuhLeague.json"
 zsh mac/copy-guide.sh "$bundle/Contents/Resources"
-swiftc -O -target "$(uname -m)-apple-macosx15.2" mac/global/*.swift -o "$bundle/Contents/MacOS/Huh"
+swiftc -O -target "$(uname -m)-apple-macosx15.2" mac/global/**/*.swift -o "$bundle/Contents/MacOS/Huh"
 cat > "$bundle/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

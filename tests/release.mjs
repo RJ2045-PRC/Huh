@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 const text = file => readFileSync(file, 'utf8')
 const json = file => JSON.parse(text(file))
@@ -21,6 +21,11 @@ const documents = [
   ...readdirSync('docs').filter(name => name.endsWith('.md')).map(name => join('docs', name))
 ]
 if (existsSync('CLAUDE.md')) documents.push('CLAUDE.md')
+if (existsSync('docs/history')) {
+  for (const file of readdirSync('docs/history', { recursive: true })) {
+    if (file.endsWith('.md')) documents.push(join('docs/history', file))
+  }
+}
 for (const locale of ['en', 'zh-CN']) {
   const home = locale === 'en' ? 'README.md' : 'README.zh-CN.md'
   documents.push(home, ...pages.map(page => join('docs', locale, page)))
@@ -73,9 +78,22 @@ for (const file of documents) {
     links++
   }
 }
-for (const source of readdirSync('mac/global').filter(file => file.endsWith('.swift'))) {
-  const code = text(join('mac/global', source))
-  assert(!/\b(?:Text|Button|Label|TextField|Picker|Toggle)\("[\p{Script=Han}]/u.test(code),
-    'Check untranslated control in ' + source)
+// Swift compiles each tree as a single module. Temporary builds also flatten basenames.
+const filenames = new Set()
+for (const root of ['mac/global', 'tests/global']) {
+  const files = readdirSync(root, { recursive: true }).filter(file => file.endsWith('.swift'))
+  assert(files.includes('main.swift') && files.length > 1, root + ' missing Swift sources')
+  for (const file of files) {
+    const source = join(root, file)
+    const name = basename(file).toLowerCase()
+    if (file !== 'main.swift') {
+      assert(name !== 'main.swift' && !filenames.has(name), 'Duplicate Swift filename ' + source)
+      filenames.add(name)
+    }
+    if (root === 'mac/global') {
+      assert(!/\b(?:Text|Button|Label|TextField|Picker|Toggle)\("[\p{Script=Han}]/u.test(text(source)),
+        'Check untranslated control in ' + source)
+    }
+  }
 }
 console.log(documents.length, 'documents,', links, 'local links, 10 intent packs and both demo pairs verified')

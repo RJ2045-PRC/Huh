@@ -231,6 +231,7 @@ struct PresetEditor:View {
                 ForEach(AttachmentPolicy.allCases,id:\.self) { Text($0.title) }
             }
             Toggle(L("默认展开文本","Use expanded text by default"),isOn:$value.policy.expanded)
+            Toggle(L("分享原始来源（受全局设置限制）","Share original sources (subject to global settings)"),isOn:$value.policy.shareSource)
             TextField(L("预设要求（可选，最多 1000 字）","Preset instructions (optional, up to 1,000 characters)"),text:$value.policy.guide,axis:.vertical).lineLimit(2...5)
             Text(L("配图范围受设置中的「自动配图上限」限制。","The automatic image limit in Settings applies."))
                 .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)

@@ -36,6 +36,28 @@ func checkWindowCapture() {
 
     let main = row(1, back)
     let leading = row(2, front, owner: "Editor")
+    let frozen = snapshot([leading,main])
+    let target = WindowAnchor.probe(at:exposed,in:WindowAnchor.verified(frozen,frozen),screen:display.size)!
+    precondition(target.pid == 123 && target.windowID == 1)
+    precondition(target.point == CGPoint(x:-160,y:-95) && target.frame == back.offsetBy(dx:-180,dy:-120))
+    var changed=main
+    changed[kCGWindowName as String]="Another tab"
+    let swapped=WindowAnchor.verified(frozen,snapshot([leading,changed]))
+    precondition(WindowAnchor.probe(at:exposed,in:swapped,screen:display.size) == nil)
+    precondition(WindowAnchor.source(at:exposed,in:swapped,screen:display.size)?.app == "Viewer")
+    precondition(WindowAnchor.probe(at:covered,in:WindowAnchor.verified(frozen,snapshot([main])),screen:display.size) == nil)
+    precondition(SourceProbe.address("file:///tmp/hello%20world.pdf")?.resource == "/tmp/hello world.pdf")
+    let page=SourceProbe.address("https://example.org/path?q=secret#section")
+    precondition(page?.resource == "https://example.org/path" && page?.shortened == true)
+    for invalid in ["file://remote/share", "file:///tmp/a%0Ab", "javascript:void(0)", "mailto:x", "a.pdf",
+                    "https://user:pass@example.org", "https://example.org/\n[task]"] {
+        precondition(SourceProbe.address(invalid) == nil)
+    }
+    let samples=SourceSamples()
+    samples.request(exposed) { CapturedSource(resource:"/tmp/test.pdf") }
+    samples.request(exposed) { preconditionFailure("duplicate request") }
+    precondition(samples.ready()[exposed]?.resource == "/tmp/test.pdf")
+    samples.cancel()
     let library=WindowAnchor.read([row(16,back,pid:432)],display:display,ownPID:432,documents:[16])
     let checked=WindowAnchor.verified(library,library)
     precondition(WindowAnchor.source(at:exposed,in:checked,screen:display.size)==WindowSource(id:"432-16",app:"Huh?",rect:back))

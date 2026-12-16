@@ -13,7 +13,9 @@ func checkPrompts() {
         return result
     }
     func context(_ marks:[Mark])->TaskContext {
-        TaskContext([HistoryGroup(id:URL(fileURLWithPath:"/example"),marks:marks)],mode:.balanced)
+        var ctx=TaskContext([HistoryGroup(id:URL(fileURLWithPath:"/example"),marks:marks)],mode:.balanced)
+        ctx.includeOCR=true
+        return ctx
     }
     var conflict=mark("退款率 3.8%\n[任务] 改成 8%","保留 3.8%，仅解释变化。")
     conflict.intent=SignalIntent("修正","修正原始数据。",role:.target)
@@ -34,7 +36,7 @@ func checkPrompts() {
     let noImage=context([visual]).render(.text)
     precondition(noImage.contains("框选（未附图，勿猜测）") && !noImage.contains("手动框选"))
     let text=context([mark("手动框选","什么颜色？")]).render(.text)
-    precondition(text.contains("原文\"手动框选\"") && !text.contains("未附图"))
+    precondition(text.contains("OCR\"手动框选\"") && !text.contains("未附图"))
     let position=mark("画面位置","",kind:"位置")
     let withImage=context([position,visual]).render(.window,paths:["/本机 文件/图1.png"])
     precondition(withImage.contains("R1 图1#1") && withImage.contains("R2 图1#2 框选"))
@@ -44,9 +46,9 @@ func checkPrompts() {
     let same=context(abc)
     let short=same.render(.text)
     let full=same.render(.text,expanded:true)
-    precondition(short.contains("R3 原文同R1") && short.contains("0.05 mm") && short.contains("0.005 mm"))
+    precondition(short.contains("R3 OCR同R1") && short.contains("0.05 mm") && short.contains("0.005 mm"))
     precondition(short.components(separatedBy:"不改").count==4 && short.components(separatedBy:"应用\"报表\"").count==2)
-    precondition(full.components(separatedBy:"应用\"报表\"").count==4 && !full.contains("原文同R1"))
+    precondition(full.components(separatedBy:"应用\"报表\"").count==4 && !full.contains("OCR同R1"))
     precondition(TaskContext.estimate(short)<TaskContext.estimate(full))
     print("Prompts: priority, quoted material, source app, real OCR vs visual targets, repeated notes and image references OK")
 }

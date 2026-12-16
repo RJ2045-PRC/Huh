@@ -11,8 +11,18 @@ func checkPackExchange(_ pack:SignalPack,directory:URL)throws {
     defer { try? FileManager.default.removeItem(at:file) }
     try prefs.connect(pack.location)
     var source=WorkPreset(policy:HandoffPolicy(name:"外部八向"),styleID:id,soundBank:id)
+    source.policy.shareSource=true
     try prefs.exportPreset(source,to:file)
     let snapshot=try prefs.prepareImport(from:file)
+    precondition(!snapshot.preset.policy.shareSource)
+    var foreign=try JSONSerialization.jsonObject(with:Data(contentsOf:file)) as! [String:Any]
+    var policy=foreign["policy"] as! [String:Any]
+    policy["shareSource"]=true
+    foreign["policy"]=policy
+    try JSONSerialization.data(withJSONObject:foreign).write(to:file)
+    let untrusted=try prefs.prepareImport(from:file)
+    precondition(!untrusted.preset.policy.shareSource)
+    source.policy.shareSource=false
     precondition(snapshot.directionCount==8 && snapshot.preset.profiles[id]?.intent("ask")==pack.style.standard("ask"))
     var wheel=source.profile(pack.style)
     wheel.mix.icons["ask"]=SignalAsset(packID:"native",signal:"!")

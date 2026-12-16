@@ -25,6 +25,8 @@ struct WindowAnchor {
     let rect: CGRect
 
     private let app: String?
+    private var title: String?
+    private var stableTitle = false
     private let display: CGRect?
     private let isAttributable: Bool
     private var comparison: Comparison = .live
@@ -87,6 +89,7 @@ struct WindowAnchor {
             windows.append(WindowAnchor(id: id, rect: frame.offsetBy(dx: -display.minX, dy: -display.minY),
                                         app: app?.isEmpty == false ? app : nil, display: display,
                                         isAttributable: isAttributable))
+            windows[windows.count-1].title = row[kCGWindowName as String] as? String
         }
         return windows
     }
@@ -104,12 +107,26 @@ struct WindowAnchor {
             // point or the crop, even if that window has moved or since disappeared.
             let occluders = before[..<i].map(\.rect).filter { overlaps($0, window.rect) }
             candidate.comparison = .matched(previousOccluders: occluders)
+            candidate.stableTitle = before[i].title == window.title
             return candidate
         }
     }
 
     static func at(_ point: CGPoint, in windows: [WindowAnchor]) -> String? {
         hit(point, in: windows).map { windows[$0].id }
+    }
+
+    // The overlay now owns the foreground. Use the original display origin and
+    // window identity, never the current frontmost process or mouse location.
+    static func probe(at point: CGPoint, in windows: [WindowAnchor], screen: CGSize) -> SourceTarget? {
+        guard let source = source(at:point,in:windows,screen:screen),
+              let window = windows.first(where:{ $0.id == source.id }),
+              window.stableTitle, let display = window.display else { return nil }
+        let ids = source.id.split(separator:"-")
+        guard ids.count == 2, let pid = pid_t(ids[0]), let number = CGWindowID(ids[1]) else { return nil }
+        return SourceTarget(pid:pid,windowID:number,
+                            frame:window.rect.offsetBy(dx:display.minX,dy:display.minY),
+                            point:CGPoint(x:point.x+display.minX,y:point.y+display.minY),title:window.title)
     }
 
     static func source(at point: CGPoint, in windows: [WindowAnchor], screen: CGSize) -> WindowSource? {
@@ -147,5 +164,47 @@ struct WindowAnchor {
 
     private static func overlaps(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
         !lhs.intersection(rhs).isEmpty
+    }
+}
+
+struct SourceTarget {
+    let pid: pid_t
+    let windowID: CGWindowID
+    let frame: CGRect
+    let point: CGPoint
+    let title: String?
+
+    func read() -> CapturedSource? {
+        SourceProbe.read(pid:pid,windowID:windowID,frame:frame,point:point,title:title)
+    }
+}
+
+// Each freeze owns its pending reads. Slow or unresponsive apps cannot hold
+// up the overlay or multiply the save deadline by the number of marks.
+final class SourceSamples: @unchecked Sendable {
+    private let group = DispatchGroup()
+    private let lock = NSLock()
+    private var values = [CGPoint:CapturedSource]()
+    private var tasks = [CGPoint:Task<Void,Never>]()
+
+    // Start/cancel only on the main thread. The worker accesses values under lock.
+    func request(_ point: CGPoint, read: @escaping @Sendable () -> CapturedSource?) {
+        guard tasks[point] == nil else { return }
+        group.enter()
+        tasks[point] = Task.detached(priority:.userInitiated) { [self] in
+            defer { group.leave() }
+            guard !Task.isCancelled, let value = read(), !Task.isCancelled else { return }
+            lock.withLock { values[point] = value }
+        }
+    }
+
+    func ready() -> [CGPoint:CapturedSource] {
+        _ = group.wait(timeout:.now() + .milliseconds(120))
+        return lock.withLock { values }
+    }
+
+    func cancel() {
+        for task in tasks.values { task.cancel() }
+        tasks.removeAll()
     }
 }

@@ -33,6 +33,7 @@ struct SettingsView: View {
     @ViewState private var addedPack:String?
     @ViewState private var importing=false
     @ViewState private var pluginStatus=""
+    @ViewState private var accessibility=AXIsProcessTrusted()
     private func block<Rows:View>(_ title:String,@ViewBuilder rows:()->Rows)->some View {
         VStack(alignment:.leading,spacing:9) {
             Text(title).font(.headline).padding(.leading,4)
@@ -217,6 +218,16 @@ struct SettingsView: View {
                 }
                 Divider()
                 scope
+                Divider()
+                row(L("原始来源","Original sources"),L("包括原件路径、网址、窗口标题和控件名称。与配图范围分开设置，不会遮盖截图中的内容。","Includes file paths, page URLs, window titles and control names. This does not redact images.")) {
+                    Picker(L("来源分享","Share sources"),selection:$bridge.sourceSharing) {
+                        ForEach(SourceSharing.allCases,id:\.self) { Text($0.title).tag($0) }
+                    }.frame(width:148)
+                }
+                Divider()
+                row(L("附上选区 OCR","Include selection OCR"),L("识别文字可能有误。关闭时仍可用 OCR 选取，自动配图优先保留画面。","Recognition may be inaccurate. Selection still works when off. Auto images preserve the marked area.")) {
+                    Toggle(L("附上选区 OCR","Include selection OCR"),isOn:$bridge.includeOCR)
+                }
             }
             block(L("Codex 插件","Codex plugin")) {
                 row(L("本机插件","Local plugin"),L("安装后可粘贴引用码，让 Codex 读取这次标注。引用码 10 分钟后失效。","Install the plugin and paste a reference code to let Codex read this share. Codes expire in 10 minutes.")) {
@@ -249,6 +260,24 @@ struct SettingsView: View {
                 }
             }
             block(L("本机归档","Local storage")) {
+                row(L("记录原始来源","Record original sources"),L("仅查询标注所在窗口，尽量保存文档路径、网址和控件线索。关闭不清除历史。分享在「复制与插件」设置。","Check only the marked window for a file, page or control. Turning this off keeps existing records. Manage sharing in Copy & Plugin.")) {
+                    Toggle(L("记录原始来源","Record original sources"),isOn:$bridge.recordSources)
+                }
+                if bridge.recordSources {
+                    Divider()
+                    row(L("辅助功能","Accessibility"),L("可选。未授权时保留截图和可用的窗口信息。","Optional. Without it, screenshots and available window details still work.")) {
+                        if accessibility { Label(L("已授权","Allowed"),systemImage:"checkmark.circle.fill").foregroundStyle(.green) }
+                        else {
+                            Button(L("申请授权","Request access")) {
+                                let key=kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                                accessibility=AXIsProcessTrustedWithOptions([key:true] as CFDictionary)
+                            }
+                        }
+                    }.onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
+                        accessibility=AXIsProcessTrusted()
+                    }
+                }
+                Divider()
                 row(L("保存内容","Saved content")) { Text(L("整屏原图、标注及可选的窗口图","Full screenshots, notes and optional window images")).foregroundStyle(.secondary) }
                 Divider()
                 row(L("记录位置","Record folder")) { Button(L("在 Finder 显示","Show in Finder"),action:records) }

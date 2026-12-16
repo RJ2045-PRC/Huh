@@ -56,9 +56,11 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
     private var overlay: FreezeWindow?
     private var previous: NSRunningApplication?
     private var token: UUID?
-    private var capturedPolicy:HandoffPolicy?
+    private var capturedPreset:WorkPreset?
     private let pins = ExitPins()
     private var anchors: [WindowAnchor] = []
+    private var samples = SourceSamples()
+    private var frozenAt = Date()
     private var snapshots = [String:Task<WindowSnapshot?,Never>]()
     private var hiddenWindows: [NSWindow]=[]
     private var captureTask: Task<Void,Never>?
@@ -203,7 +205,7 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         let id=UUID()
         pins.clear(); anchors=[]
         token=id
-        capturedPolicy=prefs.library.current.policy
+        capturedPreset=prefs.library.current
         previous=NSWorkspace.shared.frontmostApplication
         if !shortcut {
             hiddenWindows=NSApp.orderedWindows.filter { w in
@@ -242,6 +244,7 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         showSettings()
     }
     private func present(_ image:CGImage, on screen:NSScreen, practice:Bool) {
+        frozenAt=Date()
         let w=FreezeWindow(contentRect:screen.frame,styleMask:.borderless,backing:.buffered,defer:false)
         w.isReleasedWhenClosed=false
         w.level = .screenSaver; w.hasShadow=false; w.hidesOnDeactivate=true
@@ -254,12 +257,17 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         view.onSignal = { [weak self] signal in self?.prefs.playSignal(signal) }
         view.onTick = { [weak self] in self?.prefs.tick() }
         view.prefs=prefs
-        if !practice, (capturedPolicy?.pictures.choice(limit:bridge.scope) ?? bridge.scope) == .window,
-           let number=screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber {
+        if !practice, let number=screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber {
             let display=CGDisplayBounds(number.uint32Value)
-            view.capturesWindows=true
+            let windowImages=(capturedPreset?.policy.pictures.choice(limit:bridge.scope) ?? bridge.scope) == .window
+            view.capturesWindows=windowImages
             view.onWindowTarget = { [weak self] point in
-                self?.prepareWindow(at:point,display:display,frozen:image)
+                guard let self else { return }
+                if self.bridge.recordSources,
+                   let target=WindowAnchor.probe(at:point,in:self.anchors,screen:display.size) {
+                    self.samples.request(point) { target.read() }
+                }
+                if windowImages { self.prepareWindow(at:point,display:display,frozen:image) }
             }
         }
         view.onSave = { [weak self] marks,action in self?.save(marks,action:action) }
@@ -285,13 +293,15 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
     private func save(_ marks:[Mark],action:Finish) {
         guard let view=active, let id=token else { return }
         let image=view.original, hash=view.fingerprint, store=archive
-        let preset=capturedPolicy
+        let preset=capturedPreset
         let practice=view.isPractice
         let windows=anchors
         let screen = practice ? nil : overlay?.screen
         let pending=snapshots
+        let probes=samples, capturedAt=frozenAt
         let work=Task.detached(priority:.userInitiated) {
             let fingerprint = hash.isEmpty ? Archive.fingerprint(image) : hash
+            let observed=probes.ready()
             let batch = marks.map { item in
                 var mark = item
                 mark.fingerprint = fingerprint
@@ -299,9 +309,14 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
                 mark.windowID=practice ? "practice" : source?.id
                 mark.sourceApp=practice ? "练习" : source?.app
                 mark.sourceAppVerified=practice || source?.app != nil
+                mark.captureID=id
+                mark.markID=UUID()
+                mark.capturedAt=capturedAt
+                mark.source=source == nil || practice ? nil : observed[item.point]
                 mark.windowRect=practice ? CGRect(origin:.zero,size:item.screen) : source?.rect
                 mark.windowFragment=source?.fragment
-                mark.preset=preset
+                mark.preset=preset?.policy
+                mark.presetID=preset?.id
                 return mark
             }
             var sources=[Int:Data]()
@@ -343,7 +358,8 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
     }
     private func finish(restore:Bool=true) {
         guard token != nil else { return }
-        token=nil; capturedPolicy=nil; anchors=[]
+        token=nil; capturedPreset=nil; anchors=[]
+        samples.cancel(); samples=SourceSamples()
         for task in snapshots.values { task.cancel() }
         snapshots.removeAll()
         captureTask?.cancel(); captureTask=nil

@@ -36,11 +36,11 @@ Open Preview and Edit to reuse an earlier group.
 
 10
 00:00:40,750 --> 00:00:48,958
-Review the assembled task, roles, links, and selected images.
+Check the numbered images. Practice has no source file or URL.
 
 11
 00:00:48,958 --> 00:00:56,875
-Choose text only when appropriate. Copy and paste into your destination app.
+For text only, add OCR if needed. Check it, copy and paste.
 
 12
 00:00:56,875 --> 00:01:01,458

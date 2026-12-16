@@ -15,9 +15,10 @@ struct HandoffPolicy:Codable,Equatable {
     var pictures:AttachmentPolicy = .auto
     var guide=""
     var expanded=false
+    var shareSource=false
     // Version 1 readers require these two keys even for their local-only mode.
     private enum LegacyKeys:String,CodingKey { case engine,model,window }
-    private enum CodingKeys:String,CodingKey { case name,mode,pictures,guide,expanded }
+    private enum CodingKeys:String,CodingKey { case name,mode,pictures,guide,expanded,shareSource }
 
     func encode(to encoder:Encoder)throws {
         var fields=encoder.container(keyedBy:CodingKeys.self)
@@ -27,6 +28,7 @@ struct HandoffPolicy:Codable,Equatable {
         try fields.encode(pictures == .window ? AttachmentPolicy.regions : pictures,forKey:.pictures)
         try fields.encode(guide,forKey:.guide)
         try fields.encode(expanded,forKey:.expanded)
+        if shareSource { try fields.encode(true,forKey:.shareSource) }
         var legacy=encoder.container(keyedBy:LegacyKeys.self)
         if pictures == .window { try legacy.encode(true,forKey:.window) }
         try legacy.encode("结构化文本",forKey:.engine)
@@ -42,6 +44,7 @@ extension HandoffPolicy {
         pictures=try fields.decode(AttachmentPolicy.self,forKey:.pictures)
         guide=try fields.decode(String.self,forKey:.guide)
         expanded=try fields.decode(Bool.self,forKey:.expanded)
+        shareSource=try fields.decodeIfPresent(Bool.self,forKey:.shareSource) ?? false
         let legacy=try decoder.container(keyedBy:LegacyKeys.self)
         if pictures == .regions,try legacy.decodeIfPresent(Bool.self,forKey:.window)==true { pictures = .window }
     }
@@ -197,7 +200,7 @@ struct PresetLibrary:Codable {
             SignalIntent("保留","保留此处的位置和行为。",role:.keep,link:true),
             SignalIntent("避免","避免沿用此处的做法。",role:.avoid,link:true)
         ])
-        let paper=make(HandoffPolicy(name:"论文阅读",mode:.compact,pictures:.text),[
+        let paper=make(HandoffPolicy(name:"论文阅读",mode:.compact,pictures:.window),[
             SignalIntent("解释","解释概念、物理机制及其在研究中的作用。",role:.question),
             SignalIntent("质疑","核查结论的依据、假设和局限。",role:.check),
             SignalIntent("查证","追溯原文和证据，无法确认时注明。",role:.check),

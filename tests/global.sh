@@ -8,6 +8,6 @@ zsh mac/build-icons.sh "$tmp/icons" "$tmp"
 cp mac/Resources/HuhLeague.json "$tmp/HuhLeague.json"
 zsh mac/copy-guide.sh "$tmp"
 # Compile the same source set as the application, substituting the isolated entry point.
-sources=(mac/global/*.swift)
-swiftc -target "$(uname -m)-apple-macosx15.2" "${(@)sources:#mac/global/main.swift}" tests/global/*.swift -o "$tmp/check"
+sources=(mac/global/**/*.swift)
+swiftc -target "$(uname -m)-apple-macosx15.2" "${(@)sources:#mac/global/main.swift}" tests/global/**/*.swift -o "$tmp/check"
 "$tmp/check" "$tmp/records"

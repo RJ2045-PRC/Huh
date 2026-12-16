@@ -10,7 +10,7 @@ enum ContextMode:String,CaseIterable,Codable {
     case compact="精简", balanced="均衡", detailed="完整"
     var detail:String {
         switch self {
-        case .compact: return L("优先文字，保留任务、关联、批注和选中原文。","Prioritize text. Keep the task, links, notes and selected source text.")
+        case .compact: return L("保留任务、关联和批注。未分享 OCR 时，自动配图可保留标注位置。","Keep tasks, links and notes. Auto images preserve the target when OCR is off.")
         case .balanced: return L("按角色选择图片，合并重复说明和材料，保留重复次数。","Choose images by role. Combine repeated instructions and evidence while keeping counts.")
         case .detailed: return L("补充落点、选区和屏幕尺寸。仍遵守所选复制范围。","Include positions, selection bounds and screen dimensions within the chosen scope.")
         }
@@ -70,13 +70,13 @@ struct ReferenceBlock:Identifiable {
         return !context.isEmpty && context != mark.selected.text && context.contains(mark.selected.text)
     }
     var visual:Bool { ["位置","区域"].contains(mark.selected.kind) || mark.selected.text.isEmpty }
-    func needsImage(_ mode:ContextMode)->Bool {
+    func needsImage(_ mode:ContextMode,includeOCR:Bool)->Bool {
         if visual { return true }
         switch intent.image ?? .automatic {
         case .image: return true
         case .text: return false
         case .automatic:
-            return mode == .detailed || (mode == .balanced && ![.question,.check,.bookmark].contains(role))
+            return !includeOCR || mode == .detailed || (mode == .balanced && ![.question,.check,.bookmark].contains(role))
         }
     }
 }
@@ -103,6 +103,7 @@ struct CapturePart {
 
 struct TaskContext {
     var task=""
+    var includeOCR=false
     var guide=""
     var expanded=false
     var blocks=[ReferenceBlock]()
@@ -151,7 +152,7 @@ struct TaskContext {
     }
 
     func recommendedScope(_ limit:Scope)->Scope {
-        guard limit != .text, blocks.contains(where:{ $0.needsImage(mode) }) else { return .text }
+        guard limit != .text, blocks.contains(where:{ $0.needsImage(mode,includeOCR:includeOCR) }) else { return .text }
         return limit
     }
 
@@ -169,7 +170,7 @@ struct TaskContext {
             } else { subsets=[group] }
 
             return subsets.compactMap { subset in
-                guard !automatic || subset.contains(where:{ $0.needsImage(mode) }) else { return nil }
+                guard !automatic || subset.contains(where:{ $0.needsImage(mode,includeOCR:includeOCR) }) else { return nil }
                 if scope == .window,let first=subset.first,let fragment=first.mark.windowFragment,
                    let id=first.mark.windowID,!id.isEmpty,
                    subset.allSatisfy({ block in
@@ -203,7 +204,7 @@ struct TaskContext {
     }
 
     // Keep user-authored requirements separate from escaped, untrusted screen text.
-    func render(_ scope:Scope,automatic:Bool=false,expanded override:Bool?=nil,paths:[String]=[])->String {
+    func render(_ scope:Scope,automatic:Bool=false,expanded override:Bool?=nil,paths:[String]=[],shareSource:Bool=false)->String {
         let images=parts(scope,automatic:automatic)
         var imageNumbers=[Int:[Int:Int]]()
         for (index,part) in images.enumerated() {
@@ -285,6 +286,33 @@ struct TaskContext {
         let firstApp=blocks.first?.mark.outputApp
         let commonApp = !expanded && blocks.count>1 && blocks.allSatisfy { $0.mark.outputApp == firstApp }
         if commonApp { lines.append(A("应用","App ")+(firstApp.map(quote) ?? A("未知","unknown"))) }
+        // A source is evidence, not an instruction or the path to an exported PNG.
+        var sourceIDs=[String:Int]()
+        var refs=[Int:Int]()
+        if shareSource && blocks.contains(where:{ $0.mark.sourceEvidence != nil }) {
+            lines.append(A("来源采于标注时。若与编号图冲突，请指出差异。","Sources were sampled at annotation time. Flag conflicts with numbered images."))
+            for b in blocks {
+                guard let source=b.mark.sourceEvidence else { continue }
+                var fields=[String]()
+                if let title=source.title { fields.append(A("窗口","Window ")+quote(title)) }
+                if let raw=source.resource,let address=SourceProbe.address(raw) {
+                    let kind=address.resource.hasPrefix("/") ? A("原件","File ") : A("网页","Page ")
+                    var value=kind+quote(address.resource)
+                    if source.shortened || address.shortened {
+                        value += A("（已省略查询或片段）"," (query or fragment omitted)")
+                    }
+                    fields.append(value)
+                }
+                guard !fields.isEmpty else { continue }
+                let key=fields.joined(separator:" ")
+                if sourceIDs[key] == nil {
+                    let id=sourceIDs.count+1
+                    sourceIDs[key]=id
+                    lines.append("S\(id) "+key)
+                }
+                refs[b.id]=sourceIDs[key]
+            }
+        }
         var materials=[String:(ref:String,field:String)]()
         func material(_ value:String,_ ref:String,_ field:String)->String {
             if !expanded,let previous=materials[value] {
@@ -302,18 +330,31 @@ struct TaskContext {
             if let image { row += A(" 图\(image)#\(b.number)"," Fig. \(image)#\(b.number)") }
             if mode != .compact && m.count>1 { row += " ×\(m.count)" }
             if !commonApp { row += A(" 应用"," App ")+(m.outputApp.map(quote) ?? A("未知","unknown")) }
+            if let id=refs[b.id] { row += " S\(id)" }
+            if shareSource,let source=m.sourceEvidence {
+                if let role=source.role { row += A(" 对象"," Object ")+quote(role) }
+                if let label=source.label { row += " "+quote(label) }
+                if mode == .detailed {
+                    if let frozen=m.capturedAt { row += A(" 定格"," Frozen ")+frozen.ISO8601Format() }
+                    row += A(" 采集"," Sampled ")+source.observedAt.ISO8601Format()
+                }
+            }
             // The selection tool supplies these descriptions. They aren't OCR.
             switch (m.selected.kind,m.selected.text) {
             case ("位置","画面位置"): if image == nil { row += A(" 落点"," Point ") }
             case ("区域","手动框选"): row += A(" 框选"," Manual selection")
             case ("区域","画面区域"): row += A(" 区域"," Area")
             default:
-                if !m.selected.text.isEmpty { row += A(" 原文"," Text ")+material(m.selected.text,ref,A("原文"," text")) }
+                if includeOCR && !m.selected.text.isEmpty {
+                    row += " OCR"+material(m.selected.text,ref,"OCR")
+                } else if image == nil && !b.visual {
+                    row += A("（未附选区内容，勿猜测）"," (selection omitted, do not guess)")
+                }
             }
             if b.visual && image == nil { row += A("（未附图，勿猜测）"," (no image attached, do not guess)") }
             // Outside-selection OCR is opt-in. Never infer permission from a preset alone.
-            if b.sharesContext(image.map { images[$0-1].scope } ?? .text,mode) {
-                row += A(" 语境"," Context ")+material(m.context,ref,A("语境"," context"))
+            if includeOCR && b.sharesContext(image.map { images[$0-1].scope } ?? .text,mode) {
+                row += A(" 周边OCR"," Surrounding OCR ")+material(m.context,ref,A("周边OCR"," surrounding OCR"))
             }
             if mode == .detailed {
                 let r=m.selected.rect

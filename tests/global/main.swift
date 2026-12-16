@@ -12,6 +12,7 @@ func runChecks() throws {
     checkWheelSize()
     checkSizeControls()
     checkPrompts()
+    try checkSourceSharing()
     try checkContextWindows()
     try checkMarkIcons()
     let records = try checkPracticeArchive(size: size, image: image, directory: URL(fileURLWithPath: CommandLine.arguments[1]))

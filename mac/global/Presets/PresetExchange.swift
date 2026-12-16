@@ -19,6 +19,7 @@ private struct PresetDocument:Codable {
         format="huh.preset"
         version=1
         var normalized=preset.policy
+        normalized.shareSource=false
         normalized.name=normalized.name.trimmingCharacters(in:.whitespacesAndNewlines)
         policy=normalized
         styleID=preset.styleID
@@ -62,6 +63,8 @@ private struct PresetDocument:Codable {
 
     func decoded(packs:[String:SignalPack])throws->WorkPreset {
         var preset=WorkPreset(policy:policy,styleID:styleID,soundBank:soundBank)
+        // An imported preset cannot opt the recipient into sharing source data.
+        preset.policy.shareSource=false
         guard preset.validContent,policy.name.count<=24,policy.name.rangeOfCharacter(from:.controlCharacters)==nil else {
             throw BridgeError(L("预设名称或预设要求无效。","Invalid preset name or instructions."))
         }

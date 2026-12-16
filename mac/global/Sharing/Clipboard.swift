@@ -104,6 +104,16 @@ enum Scope:String,CaseIterable {
 enum CopyMode:String,CaseIterable {
     case standard="直接复制", plugin="Codex 插件"
 }
+enum SourceSharing:String,CaseIterable {
+    case preset,always,never
+    var title:String {
+        switch self {
+        case .preset: return L("按预设","Use preset")
+        case .always: return L("始终分享","Always")
+        case .never: return L("从不分享","Never")
+        }
+    }
+}
 struct BridgeError:LocalizedError {
     let errorDescription:String?
     init(_ message:String) { errorDescription=message }
@@ -117,6 +127,14 @@ struct Outgoing: Identifiable {
     var override:Scope?
     var copyMode:CopyMode = .standard
     var policy=HandoffPolicy(name:"日常使用")
+    var sourceSharing:SourceSharing = .preset
+    var sourceOverride:Bool?
+    var sharesSource:Bool {
+        sourceSharing != .never && (sourceOverride ?? (sourceSharing == .always || policy.shareSource))
+    }
+    var omittedSelection:Bool {
+        !context.includeOCR && scope == .text && context.blocks.contains { !$0.visual }
+    }
     func exportImages()throws->[URL] {
         try illustrated.map { picture in try autoreleasepool { try picture.writeImage() } }
     }
@@ -146,7 +164,7 @@ struct Outgoing: Identifiable {
     }
     func payload(expanded:Bool)->String {
         let paths=copyMode == .standard ? illustrated.map { $0.id.path } : []
-        return context.render(scope,automatic:override == nil,expanded:expanded,paths:paths)
+        return context.render(scope,automatic:override == nil,expanded:expanded,paths:paths,shareSource:sharesSource)
     }
 }
 
@@ -158,6 +176,9 @@ final class Bridge: ObservableObject {
     @Published var outgoing:Outgoing?
     @Published var pending:Set<String> { didSet { store.set(Array(pending),forKey:"pending") } }
     @Published var copyMode:CopyMode { didSet { store.set(copyMode.rawValue,forKey:"copyMode") } }
+    @Published var sourceSharing:SourceSharing { didSet { store.set(sourceSharing.rawValue,forKey:"sourceSharing") } }
+    @Published var recordSources:Bool { didSet { store.set(recordSources,forKey:"recordSources") } }
+    @Published var includeOCR:Bool { didSet { store.set(includeOCR,forKey:"includeOCR") } }
     var mode:ContextMode {
         get { prefs?.library.current.policy.mode ?? ContextMode(rawValue:store.string(forKey:"context.mode") ?? "") ?? .balanced }
         set {
@@ -170,6 +191,9 @@ final class Bridge: ObservableObject {
     init(store:UserDefaults,prefs:Preferences?=nil,share:PluginShare = .local) {
         self.share=share
         copyMode=CopyMode(rawValue:store.string(forKey:"copyMode") ?? "") ?? .standard
+        sourceSharing=SourceSharing(rawValue:store.string(forKey:"sourceSharing") ?? "") ?? .preset
+        recordSources=store.object(forKey:"recordSources") as? Bool ?? true
+        includeOCR=store.bool(forKey:"includeOCR")
         self.prefs=prefs
         self.store=store
         pending=Set(store.stringArray(forKey:"pending") ?? [])
@@ -188,9 +212,21 @@ final class Bridge: ObservableObject {
     }
     private func makeItem(_ groups:[HistoryGroup])->Outgoing {
         var item=Outgoing(groups:groups,limit:scope,context:TaskContext(groups,mode:mode),copyMode:copyMode)
+        item.sourceSharing=sourceSharing
+        item.context.includeOCR=includeOCR
         let snapshot=groups[0].first.preset
-        if groups.allSatisfy({$0.first.preset==snapshot}) {
-            if let policy=snapshot ?? prefs?.library.current.policy { item.apply(policy) }
+        if item.context.blocks.allSatisfy({$0.mark.preset==snapshot}) {
+            if var policy=snapshot ?? prefs?.library.current.policy {
+                // Never grant access retroactively, or keep using an opt-in
+                // after a preset was disabled, deleted or recreated by name.
+                if policy.shareSource,let prefs {
+                    let enabled=Set(prefs.library.items.filter { $0.policy.shareSource }.map(\.id))
+                    policy.shareSource=snapshot != nil && item.context.blocks.allSatisfy {
+                        $0.mark.presetID.map(enabled.contains) == true
+                    }
+                }
+                item.apply(policy)
+            }
         } else {
             item.apply(HandoffPolicy(name:"混合预设",mode:mode))
         }
@@ -205,7 +241,9 @@ final class Bridge: ObservableObject {
         guard !busy,outgoing?.id == item.id else { return }
         outgoing=write(item,to:board) ? nil : item
     }
-    private func write(_ item:Outgoing,to board:NSPasteboard)->Bool {
+    private func write(_ draft:Outgoing,to board:NSPasteboard)->Bool {
+        var item=draft
+        if sourceSharing == .never { item.sourceSharing = .never }
         busy=true
         defer { busy=false }
         do {
@@ -225,6 +263,9 @@ final class Bridge: ObservableObject {
             }
             notice=item.copyMode == .plugin ? L("已复制插件引用，请在 10 分钟内粘贴到装有插件的 Codex。","Reference copied. Paste into Codex with the plugin installed within 10 minutes.")
                 : item.frames.isEmpty ? L("已复制批注文字。","Copied notes.") : L("已复制批注和 \(item.frames.count) 张标注图的本机路径。","Copied notes and local image paths (\(item.frames.count)).")
+            if item.omittedSelection {
+                notice += L(" 未附选区内容，可在预览里选择配图或 OCR。"," Selection omitted. Add an image or OCR in preview.")
+            }
             return true
         } catch {
             notice=L("复制失败 · ","Copy failed · ")+error.localizedDescription
@@ -289,8 +330,14 @@ struct CopyReview:View {
             if !block.usesOriginalIntent {
                 Text(L("仅本次使用新角色，省略原轮盘说明。","This role replaces the wheel instructions for this copy.")).font(.caption).foregroundStyle(.secondary)
             }
-            if block.hasContext {
-                Toggle(L("另附选区外文字 · ","Include surrounding text · ")+block.mark.context.replacingOccurrences(of:"\n",with:" / "),
+            if let source=block.mark.sourceEvidence {
+                let detail=source.resource ?? source.title ?? source.label ?? source.role ?? ""
+                Text(L("来源 · ","Source · ")+detail)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .help(detail)
+            }
+            if item.context.includeOCR && block.hasContext {
+                Toggle(L("另附选区外 OCR · ","Include surrounding OCR · ")+block.mark.context.replacingOccurrences(of:"\n",with:" / "),
                        isOn:Binding(get:{ block.sharesContext(image.map { pictures[$0].part.scope } ?? .text,item.context.mode) },
                                     set:{ item.context.blocks[i].includeContext=$0 }))
                     .toggleStyle(.checkbox).font(.callout).foregroundStyle(.secondary)
@@ -396,6 +443,18 @@ struct CopyReview:View {
                     ForEach(Scope.allCases,id:\.self) { Text($0.title).tag(Optional($0)) }
                 }.frame(width:Language.ui == .english ? 295 : 240)
             }
+            HStack(spacing:18) {
+                let hasSources=item.context.blocks.contains { $0.mark.sourceEvidence != nil }
+                Toggle(L("分享原始来源","Share sources"),isOn:Binding(
+                    get:{ hasSources && item.sharesSource },set:{ item.sourceOverride=$0 }))
+                    .disabled(!hasSources || item.sourceSharing == .never)
+                Toggle(L("附上选区 OCR","Include selection OCR"),isOn:$item.context.includeOCR)
+                Spacer()
+                Text(item.omittedSelection ? L("选区内容未附上，可选配图或 OCR","Selection omitted. Add an image or OCR.") :
+                    !hasSources ? L("未记录来源","No recorded source") :
+                    item.sourceSharing == .never ? L("设置中已关闭来源分享","Source sharing disabled in Settings") :
+                    L("仅影响本次复制","This copy only")).font(.caption).foregroundStyle(.secondary)
+            }.toggleStyle(.checkbox)
             HStack(alignment:.top,spacing:16) {
                 annotations.frame(width:368)
                 preview

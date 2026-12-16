@@ -8,7 +8,7 @@ tmp=$(mktemp -d "$PWD/.test/Testing/resize.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 echo "Isolated benchmark: $tmp"
 zsh mac/build-icons.sh "$tmp/icons" "$tmp"
-cp mac/global/*.swift "$tmp/"
+cp mac/global/**/*.swift "$tmp/"
 cd "$tmp"
 sed -i '' '/^        change(shortcut)$/d; s/granted = CGPreflightScreenCaptureAccess()/granted = true/' Preferences.swift
 if grep -Eq 'change\(shortcut\)|granted = CGPreflightScreenCaptureAccess' Preferences.swift; then

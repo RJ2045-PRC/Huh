@@ -116,12 +116,16 @@ extension LibraryWindowDriver {
 
     func checkReview(mark: Mark, batch: [Mark], folder: URL, batchDir: URL, bridge: Bridge) throws {
         var goal=mark, sources=batch
+        goal.sourceApp="Preview"
+        goal.sourceAppVerified=true
+        goal.source=CapturedSource(title:"Report.pdf",resource:"/Examples/Report.pdf",role:"AXStaticText")
         goal.intent=IntentTemplate.examples[0].bound
         sources[0].intent=IntentTemplate.examples[1].bound
         sources[1].intent=IntentTemplate.examples[2].bound
         let samples=[HistoryGroup(id:folder,marks:[goal]),HistoryGroup(id:batchDir,marks:sources)]
         var outgoing=Outgoing(groups:samples,limit:.regions,context:TaskContext(samples,mode:.balanced))
         outgoing.override = .regions
+        outgoing.sourceOverride=true
         let review=NSHostingController(rootView:CopyReview(bridge:bridge,item:outgoing))
         let sheet=EditingWindow(contentViewController:review)
         let reviewSize=review.view.fittingSize

@@ -3,7 +3,7 @@
 <p align="center"><strong>指到哪里，问到哪里。</strong><br>
 定格 Mac 屏幕，指向想问的几处内容，把问题、上下文和编号一起粘贴给 AI。</p>
 <p align="center">
-<a href="README.md">English</a> · 简体中文　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.0">下载 v0.1.0</a>
+<a href="README.md">English</a> · 简体中文　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.1">下载 v0.1.1</a>
 </p>
 
 **使用 Homebrew 安装** · Apple 芯片 · macOS 15.2+ · 未公证试玩版
@@ -12,7 +12,7 @@
 brew install --cask RJ2045-PRC/tap/huh
 ```
 
-[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [下载 DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/Huh-0.1.0-macOS-arm64.zip) · [校验值](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.0/SHA256SUMS) · [安装指南](docs/zh-CN/01-start.md)
+[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [下载 DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/Huh-0.1.1-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/Huh-0.1.1-macOS-arm64.zip) · [校验值](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/SHA256SUMS) · [安装指南](docs/zh-CN/01-start.md)
 
 [![定格仪表盘，标出退款率，预览整组请求](docs/media/zh-CN/hero.gif)](docs/media/zh-CN/huh-demo.mp4?raw=true)
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ## 复制前，看清 AI 会收到什么
 
-在标注库选择「预览并编辑…」。左边按编号核对图片、批注和关联，右边查看将要复制的正文。可以只复制文字，也可以按标注区域、应用窗口或整屏配图。
+在标注库选择「预览并编辑…」。左边按编号核对图片、批注和关联，右边查看将要复制的正文。可以单独勾选原件路径或网页地址，以及 OCR 识别的选区文字。新预设默认不附这两项，截图中可见的信息仍需单独核对。
 
 ![三条编号标注与生成正文的预览](docs/media/zh-CN/03-review.png)
 

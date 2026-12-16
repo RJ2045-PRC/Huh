@@ -158,6 +158,7 @@ func checkIntentExchange(_ directory:URL)throws {
     let board=NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
     let bridge=Bridge(store:store,prefs:prefs)
+    bridge.includeOCR=true
     bridge.scope = .text
     precondition(bridge.copy(groups:[HistoryGroup(id:folder,marks:marks)],board:board))
     let copy=board.string(forType:.string)!

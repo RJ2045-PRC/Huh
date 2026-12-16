@@ -18,5 +18,7 @@
 | 标注区域 | Marked areas | 只显示选区像素的分享范围 |
 | 应用窗口 | App window | 按所属窗口分别配图 |
 | 素材包 | Asset pack | 清单及其引用的图标和声音 |
+| 原始来源 | Original sources | 标注时获取的文档、网页、窗口或控件线索，与导出图片路径分开 |
+| 附上选区 OCR | Include selection OCR | 在交接正文中列出本机识别结果 |
 | 引用码 | Reference code | 可选本机插件读取分享快照的临时标识 |
 | 复制正文 | Copied text | Huh? 自动生成的文字加上用户批注 |

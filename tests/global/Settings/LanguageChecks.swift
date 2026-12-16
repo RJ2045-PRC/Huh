@@ -47,6 +47,7 @@ func checkLanguages() {
     mark.windowRect=CGRect(origin:.zero,size:size)
     let group=HistoryGroup(id:URL(fileURLWithPath:"/test"),marks:[mark])
     var context=TaskContext([group],mode:.balanced)
+    context.includeOCR=true
     context.task="保留数字"
     let chinese=context.render(.window,expanded:true)
     precondition(chinese.contains("[任务]") && chinese.contains("图1 应用窗口") && chinese.contains("解释选中内容"))
