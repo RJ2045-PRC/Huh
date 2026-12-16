@@ -18,6 +18,6 @@ jobs:
           set -euo pipefail
           zsh mac/build-icons.sh "$RUNNER_TEMP/icons" "$RUNNER_TEMP/resources"
           zsh mac/copy-guide.sh "$RUNNER_TEMP/resources"
-          sources=(mac/global/*.swift)
+          sources=(mac/global/**/*.swift)
           swiftc -target "$(uname -m)-apple-macosx15.2" "${sources[@]}" -o "$RUNNER_TEMP/Huh"
-          swiftc -typecheck -target "$(uname -m)-apple-macosx15.2" "${(@)sources:#mac/global/main.swift}" tests/global/*.swift
+          swiftc -typecheck -target "$(uname -m)-apple-macosx15.2" "${(@)sources:#mac/global/main.swift}" tests/global/**/*.swift
