@@ -175,6 +175,45 @@ extension PracticeRecords {
         precondition(copied?.contains("核对退款率")==true && copied?.contains(".png")==false)
         precondition(bridge.outgoing==nil && bridge.queued(sample))
         let other=rows.first { $0.id != sample.id }!
+        precondition(list.captureDestination(practice:false,pane:nil)==nil)
+        list.saveTask(TaskForm(),name:"  A  ")
+        precondition(list.captureDestination(practice:true,pane:nil)==nil && list.captureDestination(practice:false,pane:.general)==list.activeTask?.id)
+        for group in [sample,other] {
+            let destination=list.captureDestination(practice:false,pane:nil)
+            list.didSave(group.id,task:destination)
+        }
+        precondition(list.selection==other.id)
+        let task=list.activeTask!
+        precondition(task.name=="A" && list.visible(bridge).count==2)
+        list.saveTask(TaskForm(),name:"a")
+        list.saveTask(TaskForm(),name:"  ")
+        precondition(list.tasks.count==1)
+        list.saveTask(TaskForm(task:task),name:"评审")
+        list.saveTask(TaskForm(),name:"B")
+        let secondTask=list.activeTask!
+        list.assign([other.id],to:secondTask.id)
+        precondition(list.visible(bridge).map(\.id)==[other.id])
+        list.assign([other.id],to:nil)
+        precondition(list.visible(bridge).isEmpty)
+        let reloaded=HistoryList(store:store)
+        reloaded.openTask(task.id)
+        precondition(reloaded.activeTask?.name=="评审" && reloaded.activeTask?.records==[sample.id.lastPathComponent])
+        list.openTask(task.id)
+        precondition(list.visible(bridge).map(\.id)==[sample.id])
+        list.openTask(nil)
+        precondition(list.captureDestination(practice:false,pane:nil)==secondTask.id)
+        precondition(reloaded.destination==secondTask.id)
+        list.openTask(RecordTask.workspace.id)
+        precondition(list.indices(sample).isEmpty && list.destination==secondTask.id)
+        list.assignMarks([sample.key(0)],to:nil)
+        precondition(list.indices(sample)==[0])
+        list.destination=task.id
+        let scope=list.captureScope()
+        precondition(!scope(sample,0) && list.indices(sample)==[0])
+        list.assignMarks([sample.key(0)],to:task.id)
+        list.openTask(nil)
+        list.destination=nil
+        precondition(list.captureDestination(practice:false,pane:nil)==nil)
         list.selectAll([sample,other])
         list.trash([sample,other],bridge:bridge) { url in
             guard url==sample.id else { throw CocoaError(.fileWriteNoPermission) }
@@ -186,6 +225,11 @@ extension PracticeRecords {
         precondition(list.selected==[other.id] && list.canUndo && bridge.notice.contains("1 组未移动"))
         list.undoTrash(bridge)
         precondition(list.starred(sample) && bridge.queued(sample) && list.canRedo && list.groups.count==rows.count)
+        list.openTask(task.id)
+        precondition(list.visible(bridge).map(\.id)==[sample.id])
+        list.deleteTask(task)
+        precondition(list.filter == .all && list.visible(bridge).count==rows.count)
+        print("Tasks: create, rename, duplicate rejection, reassignment, persistence, trash undo and safe deletion OK")
         list.requestRedo()
         precondition(list.removal?.map(\.id)==[sample.id])
         list.removal=nil

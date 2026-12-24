@@ -57,6 +57,7 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
     private var previous: NSRunningApplication?
     private var token: UUID?
     private var capturedPreset:WorkPreset?
+    private var capturedTask:UUID?
     private let pins = ExitPins()
     private var anchors: [WindowAnchor] = []
     private var samples = SourceSamples()
@@ -257,6 +258,10 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         view.onSignal = { [weak self] signal in self?.prefs.playSignal(signal) }
         view.onTick = { [weak self] in self?.prefs.tick() }
         view.prefs=prefs
+        if !practice {
+            view.taskHistory=history
+            view.inspectControls=bridge.recordSources && AXIsProcessTrusted()
+        }
         if !practice, let number=screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber {
             let display=CGDisplayBounds(number.uint32Value)
             let windowImages=(capturedPreset?.policy.pictures.choice(limit:bridge.scope) ?? bridge.scope) == .window
@@ -270,7 +275,11 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
                 if windowImages { self.prepareWindow(at:point,display:display,frozen:image) }
             }
         }
-        view.onSave = { [weak self] marks,action in self?.save(marks,action:action) }
+        view.onSave = { [weak self] marks,action in
+            guard let self else { return }
+            capturedTask=history.captureDestination(practice:practice,pane:prefs.pane)
+            save(marks,action:action)
+        }
         w.contentView=view
         overlay=w
         NSApp.activate(ignoringOtherApps:true)
@@ -337,7 +346,7 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             switch saved {
             case .success(let folder):
                 self.prefs.saved()
-                self.history.selection=folder
+                self.history.didSave(folder,task:self.capturedTask)
                 let group=HistoryGroup(id:folder,marks:batch,frozenImage:image)
                 let copied=action == .save || self.bridge.copy(groups:[group])
                 if action == .save { self.bridge.notice=L("已保存到标注库。","Saved to the library.") }
@@ -358,7 +367,7 @@ final class GlobalApp: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
     }
     private func finish(restore:Bool=true) {
         guard token != nil else { return }
-        token=nil; capturedPreset=nil; anchors=[]
+        token=nil; capturedPreset=nil; capturedTask=nil; anchors=[]
         samples.cancel(); samples=SourceSamples()
         for task in snapshots.values { task.cancel() }
         snapshots.removeAll()

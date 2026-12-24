@@ -338,7 +338,7 @@ final class Preferences: ObservableObject {
         } catch { packError=error.localizedDescription }
     }
     private func stopAudio() {
-        signalAudio.stop(packs:packs)
+        signalAudio.stop()
     }
     func missingPackIDs(for preset:WorkPreset)->[String] {
         preset.activePackIDs.filter { id in
@@ -352,7 +352,7 @@ final class Preferences: ObservableObject {
     }
     func playSignal(_ signal:String) { preview(signal,profile:profile,bank:library.current.soundBank) }
     func preview(_ signal:String,profile:WheelProfile,bank:String?) {
-        guard let asset=soundChoice(signal,profile:profile,bank:bank) else { signalAudio.stopSignal(); return }
+        guard let asset=soundChoice(signal,profile:profile,bank:bank) else { signalAudio.stop(); return }
         play(asset.signal,bank:packs[asset.packID])
     }
     static var tones:[String:String] { SignalAudio.tones }

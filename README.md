@@ -1,9 +1,9 @@
 <p align="center"><img src="docs/media/icon.png" width="82" alt="Huh?"></p>
 <h1 align="center">Huh? for macOS</h1>
 <p align="center"><strong>Point. Ping. Ask.</strong><br>
-Mark what you see on your Mac and paste the question, context and numbered references into your AI chat.</p>
+Point to something in a Mac app, add a note, and share both the note and its context with a colleague or an AI.</p>
 <p align="center">
-English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/media/en/huh-demo.mp4?raw=true">Watch the demo · 76 s</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.1">Download v0.1.1</a>
+English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/media/en/huh-demo.mp4?raw=true">Watch the demo · 76 s</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.0">Download v0.2.0</a>
 </p>
 
 **Install with Homebrew** · Apple silicon · macOS 15.2+ · Unnotarized preview
@@ -12,7 +12,7 @@ English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/medi
 brew install --cask RJ2045-PRC/tap/huh
 ```
 
-[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [Download DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/Huh-0.1.1-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/Huh-0.1.1-macOS-arm64.zip) · [Checksums](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/SHA256SUMS) · [Installation guide](docs/en/01-start.md)
+[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [Download DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.zip) · [Checksums](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/SHA256SUMS) · [Installation guide](docs/en/01-start.md)
 
 [![Freeze a dashboard, mark the refund rate and review the grouped request](docs/media/en/hero.gif)](docs/media/en/huh-demo.mp4?raw=true)
 
@@ -40,7 +40,7 @@ Choose **Preview & edit** in the library. Match each note to its numbered image,
 
 ![Preview of three numbered notes and generated text](docs/media/en/03-review.png)
 
-Direct copy includes local file paths for images. For a remote chat, attach the files yourself. The optional [Codex plugin](docs/en/04-ai.md) can read the selected PNGs with a temporary code. You decide where to paste.
+Direct copy lists local paths for any images you include. If a colleague or an AI can’t access those paths, attach the numbered images they need. On your Mac, the optional [Codex plugin](docs/en/04-ai.md) can read the selected PNGs with a temporary code. You decide where to paste.
 
 ## Give a Ping your own meaning
 

@@ -2,7 +2,7 @@
 
 [中文首页](../../README.zh-CN.md) · [全部指南](../../README.zh-CN.md#使用指南) · [English](../en/01-start.md)
 
-## 安装 v0.1.1
+## 安装 v0.2.0
 
 **适用于 Apple 芯片 Mac，需 macOS 15.2 或更高版本。** 试玩版使用本地签名，没有 Apple Developer ID 签名，也未经 Apple 公证。
 
@@ -18,8 +18,8 @@ brew install --cask RJ2045-PRC/tap/huh
 
 ### DMG 或 ZIP
 
-1. 在[发布页](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.1)下载 [DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/Huh-0.1.1-macOS-arm64.dmg) 或 [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/Huh-0.1.1-macOS-arm64.zip)，任选其一即可。也可以[从源码构建](11-development.md)。
-2. 打开「终端」，输入 `shasum -a 256`，加一个空格，把下载的文件拖入终端窗口并按回车。在 [SHA256SUMS](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/SHA256SUMS) 中找到同名文件，比对校验值。如不一致，请停止安装。
+1. 在[发布页](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.0)下载 [DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.dmg) 或 [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.zip)，任选其一即可。也可以[从源码构建](11-development.md)。
+2. 打开「终端」，输入 `shasum -a 256`，加一个空格，把下载的文件拖入终端窗口并按回车。在 [SHA256SUMS](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/SHA256SUMS) 中找到同名文件，比对校验值。如不一致，请停止安装。
 3. 打开 DMG 或解压 ZIP，把 **Huh.app** 拖入「应用程序」。
 
 ### 首次打开

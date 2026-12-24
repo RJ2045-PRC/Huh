@@ -117,7 +117,13 @@ enum Recognition {
         let rectangles = (panels.results ?? []).compactMap { panel -> CGRect? in
             let r = screenRect(panel.boundingBox, size:size)
             // Vision can mistake individual digits and punctuation for panels.
-            let insideText = lines.contains { $0.target.rect.insetBy(dx:-5,dy:-5).contains(r) }
+            let insideText = lines.contains {
+                let line=$0.target.rect
+                // OCR and rectangle detection may disagree by a few pixels on the
+                // same label. Treating the glyph box as a panel splits its value off.
+                return line.insetBy(dx:-5,dy:-5).contains(r) ||
+                    (r.insetBy(dx:-2,dy:-2).contains(line) && r.width<=line.width+12 && r.height<=line.height+12)
+            }
             return !r.isEmpty && !insideText && r.width*r.height < size.width*size.height*0.8 ? r : nil
         }.sorted { $0.width * $0.height < $1.width * $1.height }
         var groups = Cluster.group(lines, panels: rectangles)
@@ -154,6 +160,7 @@ struct Mark: Codable {
     // Bounds in the original frozen display, only for a verified, fully visible window.
     var windowRect:CGRect?
     var windowFragment:WindowFragment?
+    var snapshotNumber:Int?
     var sourceAppVerified:Bool?
     var source:CapturedSource?
     var captureID:UUID?
@@ -217,6 +224,10 @@ struct Draft {
     private var changes = [(change: Change, previousSelection: Int?)]()
     // Operation order also handles clocks moving backwards and equal timestamps.
     private var pingOrder = [Int]()
+    init(marks:[Mark]=[]) {
+        self.marks=marks
+        pingOrder=marks.map { $0.signal=="标注" ? -1 : 0 }
+    }
     var canUndo: Bool { !changes.isEmpty }
     var lastSignal: String? {
         guard let i = pingOrder.indices.max(by: { pingOrder[$0] < pingOrder[$1] }),
@@ -280,19 +291,16 @@ struct Archive {
         guard let bytes = image.dataProvider?.data else { return "" }
         return Data(SHA256.hash(data: bytes as Data)).base64EncodedString()
     }
-    func recent() -> [(URL, Mark)] {
+    func recent(inScope:((String)->Bool)?=nil) -> [(URL, Mark)] {
         let folders = (try? FileManager.default.contentsOfDirectory(at:directory, includingPropertiesForKeys:nil, options:.skipsHiddenFiles)) ?? []
         return folders.compactMap { path -> (URL,Mark)? in
-            guard let data = try? Data(contentsOf:path.appendingPathComponent("mark.json")),
+            guard inScope?(path.lastPathComponent) != false,let data = try? Data(contentsOf:path.appendingPathComponent("mark.json")),
                   let mark = try? JSONDecoder().decode(Mark.self, from:data) else { return nil }
             return (path,mark)
         }.sorted { $0.1.date > $1.1.date }
     }
     func read(_ folder: URL, first: Mark) -> [Mark] {
-        let others = folder.appendingPathComponent("others.json")
-        guard let data = try? Data(contentsOf: others),
-              let extra = try? JSONDecoder().decode([Mark].self, from: data) else { return [first] }
-        return [first] + extra
+        (try? record(folder,first:first).marks) ?? []
     }
     @discardableResult func save(_ marks: [Mark], image: CGImage, windows: [Int:Data] = [:]) throws -> URL {
         guard let mark = marks.first else { throw CocoaError(.fileWriteUnknown) }

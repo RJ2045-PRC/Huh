@@ -11,7 +11,7 @@ private struct ThumbnailCheckView:View {
     let group:HistoryGroup
     var body:some View {
         GeometryReader { geometry in
-            RecordThumbnail(group:group,selected:0,height:geometry.size.height*0.49,visible:state.shown,select:{ _ in })
+            RecordThumbnail(group:group,visible:state.shown).frame(height:geometry.size.height*0.49)
         }
     }
 }
@@ -81,7 +81,14 @@ func checkRecordPictures() throws {
     camera.showFit(pixels,in:viewport)
     precondition(camera.rect(for:pixels)==fitted)
 
-    let viewer=RecordPictureWindow(group:group,selected:0,on:nil)
+    let suite="huh.test."+UUID().uuidString
+    let store=UserDefaults(suiteName:suite)!
+    defer { store.removePersistentDomain(forName:suite) }
+    let prefs=Preferences(defaults:store)
+    prefs.audio=false
+    prefs.wheel=true
+    prefs.wheelStyle = .native
+    let viewer=RecordPictureWindow(group:group,selected:0,on:nil,prefs:prefs)
     viewer.setFrameOrigin(CGPoint(x:-5000,y:0))
     viewer.orderBack(nil)
     defer { if viewer.isVisible { viewer.close() } }
@@ -113,19 +120,146 @@ func checkRecordPictures() throws {
     let secondBadge=RecordMark.layout(group,within:CGRect(origin:.zero,size:logical))[1].badge
     let secondMark=CGPoint(x:fittedOrigin.x+secondBadge.midX*artworkSize.width/logical.width,
                            y:fittedOrigin.y+secondBadge.midY*artworkSize.height/logical.height)
-    let inWindow=canvas.convert(secondMark,to:nil)
+    var inWindow=canvas.convert(secondMark,to:nil)
     func mouse(_ type:NSEvent.EventType,count:Int) {
         let event=NSEvent.mouseEvent(with:type,location:inWindow,modifierFlags:[],timestamp:0,
                                     windowNumber:viewer.windowNumber,context:nil,eventNumber:0,clickCount:count,pressure:1)!
         if type == .leftMouseDown { canvas.mouseDown(with:event) }
+        else if type == .mouseMoved { canvas.mouseMoved(with:event) }
+        else if type == .leftMouseDragged { canvas.mouseDragged(with:event) }
         else { canvas.mouseUp(with:event) }
     }
     mouse(.leftMouseDown,count:1); mouse(.leftMouseUp,count:1)
     precondition(note.stringValue=="2. 第二条")
     toggle.performClick(nil)
     precondition(note.alphaValue==0)
+    mouse(.mouseMoved,count:0)
+    precondition(note.alphaValue==1 && note.stringValue=="2. 第二条")
+    func key(_ code:UInt16,_ chars:String,_ flags:NSEvent.ModifierFlags=[],up:Bool=false) {
+        let event=NSEvent.keyEvent(with:up ? .keyUp : .keyDown,location:.zero,modifierFlags:flags,timestamp:0,
+            windowNumber:viewer.windowNumber,context:nil,characters:chars,charactersIgnoringModifiers:chars,
+            isARepeat:false,keyCode:code)!
+        if up || !viewer.performKeyEquivalent(with:event) { viewer.sendEvent(event) }
+    }
+    func typeNote(_ text:String) {
+        guard let editor=viewer.firstResponder as? NSTextView else { preconditionFailure("No history editor") }
+        editor.selectAll(nil)
+        editor.insertText(text,replacementRange:editor.selectedRange())
+    }
+    func localButton(_ name:String)->NSButton {
+        let controls=canvas.subviews.filter { !$0.isHidden }.flatMap(\.subviews)
+        guard let button=controls.compactMap({ $0 as? NSButton }).first(where:{ $0.title==name && $0.isEnabled && !$0.isHidden }) else {
+            preconditionFailure("No usable \(name) next to mark")
+        }
+        let center=button.convert(CGPoint(x:button.bounds.midX,y:button.bounds.midY),to:root)
+        precondition(root.hitTest(center)===button,"Button is not reachable")
+        return button
+    }
+    func checkCard(_ card:NSView,at point:CGPoint) {
+        precondition(canvas.bounds.contains(card.frame) && !card.frame.contains(point))
+        precondition(card.frame.insetBy(dx:-84,dy:-84).contains(point),"Note detached from mark")
+    }
+    func snapshot(_ name:String)throws {
+        guard let path=ProcessInfo.processInfo.environment["HUH_TEST_PREVIEWS"] else { return }
+        root.layoutSubtreeIfNeeded()
+        let image=root.bitmapImageRepForCachingDisplay(in:root.bounds)!
+        root.cacheDisplay(in:root.bounds,to:image)
+        try image.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:path).appendingPathComponent(name+".png"))
+    }
+    let toolbarEdit=toolbar.views[3] as! NSButton
+    let edit=localButton("编辑")
+    let fixedPosition=toolbarEdit.frame
+    checkCard(edit.superview!,at:secondMark)
+    precondition(edit.superview!.subviews.compactMap { $0 as? NSTextField }.contains { $0.stringValue=="第二条" })
+    try snapshot("Hover")
+    let badgeOrigin=inWindow
+    let end=edit.convert(CGPoint(x:edit.bounds.midX,y:edit.bounds.midY),to:nil)
+    for step in 1...12 {
+        let f=CGFloat(step)/12
+        inWindow=CGPoint(x:badgeOrigin.x+(end.x-badgeOrigin.x)*f,y:badgeOrigin.y+(end.y-badgeOrigin.y)*f)
+        mouse(.mouseMoved,count:0)
+        precondition(edit.window===viewer,"Lost edit control while approaching it")
+    }
+    edit.performClick(nil)
+    typeNote("撤回这次修改")
+    root.layoutSubtreeIfNeeded()
+    precondition(toolbarEdit.frame==fixedPosition,"The edit button moved when the note changed")
+    checkCard(localButton("完成").superview!,at:secondMark)
+    try snapshot("InlineEditor")
+    localButton("取消").performClick(nil)
+    let reverted=try archive.record(directory,first:marks[0])
+    precondition(reverted.marks.map(\.note)==["第一条","第二条"])
+    localButton("删除").performClick(nil)
+    precondition(viewer.group.marks.map(\.note)==["第一条"])
+    key(6,"z",.command)
+    inWindow=badgeOrigin
+    let original=try Data(contentsOf:source)
+    var latest:HistoryGroup?
+    viewer.onChange={ latest=$0 }
+    mouse(.leftMouseDown,count:1); mouse(.leftMouseUp,count:1)
+    mouse(.leftMouseDown,count:2); mouse(.leftMouseUp,count:2)
+    typeNote("改一")
+    typeNote("实时修改")
+    let edited=try archive.record(directory,first:marks[0])
+    precondition(latest?.revision==edited.revision && latest?.matches("实时修改")==true)
+    precondition(edited.marks[1].note=="实时修改" && edited.marks[1].point==marks[1].point)
+    key(36,"\r")
+    key(51,"\u{7f}")
+    precondition(viewer.group.marks.count==1)
+    key(6,"z",.command)
+    precondition(viewer.group.marks[1].note=="实时修改")
+    key(6,"z",.command)
+    precondition(viewer.group.marks[1].note=="第二条")
+    let blank=CGPoint(x:fittedOrigin.x+artworkSize.width*0.75,y:fittedOrigin.y+artworkSize.height*0.6)
+    inWindow=canvas.convert(blank,to:nil)
+    toggle.performClick(nil); toggle.performClick(nil)
+    mouse(.mouseMoved,count:0)
+    precondition(note.alphaValue==0)
+    mouse(.leftMouseDown,count:1); mouse(.leftMouseUp,count:1)
+    checkCard(localButton("完成").superview!,at:blank)
+    typeNote("新增批注")
+    localButton("完成").performClick(nil)
+    let added=viewer.group.marks[2]
+    precondition(abs(added.point.x-1080)<0.01 && abs(added.point.y-540)<0.01 && added.source==nil && added.windowID==nil)
+    let board=NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let bridge=Bridge(store:store)
+    bridge.scope = .text
+    precondition(bridge.copy(groups:[viewer.group],board:board))
+    precondition(board.string(forType:.string)?.contains("新增批注")==true)
+    key(6,"z",.command)
+    mouse(.leftMouseDown,count:1)
+    inWindow.y+=70
+    mouse(.leftMouseDragged,count:1); mouse(.leftMouseUp,count:1)
+    precondition(viewer.group.marks.count==3 && viewer.group.marks[2].signal != "标注")
+    key(6,"z",.command)
+    key(49," ")
+    mouse(.leftMouseDown,count:1)
+    inWindow.x+=50; inWindow.y+=30
+    mouse(.leftMouseDragged,count:1); mouse(.leftMouseUp,count:1)
+    key(49," ",up:true)
+    typeNote("手动选区")
+    key(36,"\r")
+    precondition(viewer.group.marks[2].selected.kind=="区域" && viewer.group.marks[2].context.isEmpty)
+    key(6,"z",.command)
+    let unchanged=try Data(contentsOf:source)
+    precondition(unchanged==original && viewer.group.marks.count==2)
     toggle.performClick(nil)
     precondition(note.alphaValue==1)
+    let edge=CGPoint(x:fittedOrigin.x+artworkSize.width-12,y:fittedOrigin.y+6)
+    inWindow=canvas.convert(edge,to:nil)
+    mouse(.leftMouseDown,count:1); mouse(.leftMouseUp,count:1)
+    typeNote("边缘测试")
+    let edgeCard=localButton("完成").superview!
+    checkCard(edgeCard,at:edge)
+    let badge=RecordMark.layout(viewer.group,within:CGRect(origin:.zero,size:logical))[2].badge
+    let edgeBadge=CGRect(x:fittedOrigin.x+badge.minX*artworkSize.width/logical.width,
+                         y:fittedOrigin.y+badge.minY*artworkSize.height/logical.height,
+                         width:badge.width*artworkSize.width/logical.width,height:badge.height*artworkSize.height/logical.height)
+    precondition(!edgeCard.frame.intersects(edgeBadge),"Editor covered the badge at the top edge")
+    key(53,"\u{1b}")
+    precondition(viewer.group.marks.count==2 && viewer.isVisible)
+    inWindow=canvas.convert(blank,to:nil)
     mouse(.leftMouseDown,count:2); mouse(.leftMouseUp,count:2)
     precondition(sizing.selectedSegment==1 && abs(artwork.frame.width*viewer.backingScaleFactor-2880)<0.01)
     mouse(.leftMouseDown,count:2); mouse(.leftMouseUp,count:2)
@@ -144,6 +278,8 @@ func checkRecordPictures() throws {
     closed=false
     other.onClose={ _ in closed=true }
     closeKey(49," ",other)
+    other.sendEvent(NSEvent.keyEvent(with:.keyUp,location:.zero,modifierFlags:[],timestamp:0,windowNumber:other.windowNumber,
+                                     context:nil,characters:" ",charactersIgnoringModifiers:" ",isARepeat:false,keyCode:49)!)
     precondition(closed)
 
     let state=ThumbnailCheckState()
@@ -184,6 +320,14 @@ func checkRecordPictures() throws {
     waitForThumbnail(shown:true)
     precondition((thumbnailLayer()!.contents as! CGImage) === thumbnail)
 
+    do {
+        _=try archive.saveEdits([],to:edited)
+        preconditionFailure("Stale revision overwrote edits")
+    } catch is BridgeError {}
+    let empty=try archive.saveEdits([],to:viewer.group)
+    let reopened=try archive.record(directory,first:marks[0])
+    precondition(reopened.marks.isEmpty && !reopened.matches("第一条") && !bridge.copy(groups:[empty],board:board))
+    print("History edits: hidden hover, live autosave, grouped undo, add, delete, Ping, box, clipboard, empty and stale revisions OK")
     try FileManager.default.removeItem(at:source)
     precondition(RecordPictures.read(source,thumbnail:true) === thumbnail)
     precondition(RecordPictures.read(source,thumbnail:false)==nil)

@@ -19,7 +19,7 @@ struct ExportPicture:Identifiable {
     let id:URL
     init(_ original:HistoryGroup,_ part:CapturePart) {
         self.part=part
-        group=HistoryGroup(id:original.id,marks:part.numbers.map { original.marks[$0-1] },frozenImage:original.frozenImage)
+        group=HistoryGroup(id:original.id,marks:part.numbers.map { original.marks[original.numbers?.firstIndex(of:$0) ?? ($0-1)] },frozenImage:original.frozenImage)
         let name:String
         switch part.scope {
         case .window: name="window-\(part.numbers[0]).png"
@@ -27,7 +27,8 @@ struct ExportPicture:Identifiable {
         case .full: name="annotated.png"
         case .text: preconditionFailure("Text-only copies never have pictures")
         }
-        id=original.id.appendingPathComponent(name)
+        let prefix=original.numbers == nil ? "" : original.exportID.uuidString+"-"
+        id=original.id.appendingPathComponent(prefix+name)
     }
     func picture() -> NSImage? {
         let crop=part.rect ?? group.bounds(for:part.scope)
@@ -206,6 +207,7 @@ final class Bridge: ObservableObject {
     }
     func prepare(group:HistoryGroup) { prepare(groups:[group]) }
     func prepare(groups:[HistoryGroup]) {
+        let groups=groups.filter { !$0.marks.isEmpty }
         guard !busy,outgoing == nil,!groups.isEmpty else { return }
         notice=""
         outgoing=makeItem(groups)
@@ -234,6 +236,7 @@ final class Bridge: ObservableObject {
     }
 
     @discardableResult func copy(groups:[HistoryGroup],board:NSPasteboard = .general)->Bool {
+        let groups=groups.filter { !$0.marks.isEmpty }
         guard !groups.isEmpty,!busy,outgoing == nil else { return false }
         return write(makeItem(groups),to:board)
     }

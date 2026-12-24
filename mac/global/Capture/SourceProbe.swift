@@ -38,19 +38,66 @@ enum SourceProbe {
         return (address, shortened)
     }
 
+    private static func sameWindow(_ pid:pid_t,_ windowID:CGWindowID,_ frame:CGRect,_ title:String?) -> Bool {
+        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow,windowID) as? [[String:Any]],
+              rows.count == 1, let row = rows.first,
+              row[kCGWindowOwnerPID as String] as? pid_t == pid,
+              row[kCGWindowNumber as String] as? CGWindowID == windowID,
+              row[kCGWindowIsOnscreen as String] as? Bool == true,
+              row[kCGWindowName as String] as? String == title,
+              let bounds = row[kCGWindowBounds as String] as? NSDictionary else { return false }
+        return CGRect(dictionaryRepresentation: bounds) == frame
+    }
+
+    // Geometry only. Do not ask for the label, value, document or web address.
+    // Query the captured application directly so the freeze overlay cannot win.
+    struct Control {
+        let frame:CGRect
+        let role:String
+        let subrole:String?
+        let depth:Int
+    }
+    static func controlFrames(_ source:SourceTarget)->[CGRect] {
+        controls(source).sorted { a,b in
+            func rank(_ c:Control)->Int { ["AXImage","AXToolbar","AXGroup"].contains(c.role) ? 10+c.depth : c.depth }
+            return rank(a)<rank(b)
+        }.map(\.frame)
+    }
+    static func controls(_ source:SourceTarget)->[Control] {
+        let pid=source.pid,point=source.point,frame=source.frame
+        guard pid>0,source.windowID != 0,frame.contains(point),!Task.isCancelled,
+              AXIsProcessTrusted(),sameWindow(pid,source.windowID,frame,source.title) else { return [] }
+        let app=AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app,0.06)
+        var hit:AXUIElement?
+        guard AXUIElementCopyElementAtPosition(app,Float(point.x),Float(point.y),&hit) == .success,
+              let hit,let window=element(hit,kAXWindowAttribute),bounds(window)==frame,
+              let windows=attribute(app,kAXWindowsAttribute) as? [AXUIElement],
+              windows.filter({ bounds($0)==frame }).count==1 else { return [] }
+        let roles:Set<String>=["AXButton","AXMenuButton","AXCheckBox","AXRadioButton","AXPopUpButton",
+            "AXLink","AXImage","AXTab","AXTextField","AXComboBox","AXSlider","AXCell","AXRow","AXSwitch",
+            "AXDisclosureTriangle","AXSegmentedControl","AXToolbar","AXGroup","AXSearchField"]
+        var result=[Control](),current:AXUIElement?=hit
+        for depth in 0..<7 {
+            guard !Task.isCancelled,let node=current,!CFEqual(node,window) else { break }
+            let subrole=attribute(node,kAXSubroleAttribute) as? String
+            if subrole == kAXSecureTextFieldSubrole { return [] }
+            let role=attribute(node,kAXRoleAttribute) as? String ?? ""
+            if roles.contains(role),let rect=bounds(node),rect.contains(point),frame.contains(rect),
+               rect.width>=8,rect.height>=8,rect.width*rect.height < frame.width*frame.height*0.65,
+               result.last.map({rect.insetBy(dx:-1,dy:-1).contains($0.frame)}) ?? true,
+               !result.contains(where:{ControlBoxes.near($0.frame,rect)}) {
+                // Text nodes often expose only the ink. Prefer their enclosing button.
+                result.append(Control(frame:rect,role:role,subrole:subrole,depth:depth))
+            }
+            current=element(node,kAXParentAttribute)
+        }
+        return !Task.isCancelled && sameWindow(pid,source.windowID,frame,source.title) ? result : []
+    }
+
     static func read(pid: pid_t, windowID: CGWindowID, frame: CGRect, point: CGPoint, title: String?) -> CapturedSource? {
         guard pid > 0, pid != getpid(), windowID != 0, frame.contains(point), !Task.isCancelled else { return nil }
-        func sameWindow() -> Bool {
-            guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow,windowID) as? [[String:Any]],
-                  rows.count == 1, let row = rows.first,
-                  row[kCGWindowOwnerPID as String] as? pid_t == pid,
-                  row[kCGWindowNumber as String] as? CGWindowID == windowID,
-                  row[kCGWindowIsOnscreen as String] as? Bool == true,
-                  row[kCGWindowName as String] as? String == title,
-                  let bounds = row[kCGWindowBounds as String] as? NSDictionary else { return false }
-            return CGRect(dictionaryRepresentation: bounds) == frame
-        }
-        guard sameWindow() else { return nil }
+        guard sameWindow(pid,windowID,frame,title) else { return nil }
         var result = CapturedSource(title: shortLabel(title), bundleID: NSRunningApplication(processIdentifier:pid)?.bundleIdentifier)
         guard AXIsProcessTrusted() else { return result }
         let app = AXUIElementCreateApplication(pid)
@@ -75,7 +122,7 @@ enum SourceProbe {
                 result.shortened = address.shortened
             }
         }
-        guard !Task.isCancelled, sameWindow() else { return nil }
+        guard !Task.isCancelled, sameWindow(pid,windowID,frame,title) else { return nil }
         return result
     }
 

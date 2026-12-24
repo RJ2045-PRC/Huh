@@ -5,22 +5,48 @@ struct HistoryGroup: Identifiable {
     let marks: [Mark]
     // Supplied only for the immediate copy. The history list never retains a full screen.
     var frozenImage:CGImage?
-    var first: Mark { marks[0] }
+    let capture:Mark
+    let revision:UUID?
+    // Present only for an outgoing subset. Never persist a slice as a whole record.
+    var numbers:[Int]?
+    let exportID=UUID()
+    func slice(_ indices:[Int])->HistoryGroup {
+        var part=HistoryGroup(id:id,marks:indices.map { marks[$0] },frozenImage:frozenImage,capture:capture,revision:revision)
+        if indices != Array(marks.indices) { part.numbers=indices.map { $0+1 } }
+        return part
+    }
+    func key(_ index:Int)->String {
+        let m=marks[index]
+        let token=m.markID?.uuidString ?? "\(m.date.timeIntervalSinceReferenceDate.bitPattern)-\(m.point.x)-\(m.point.y)-\(m.signal)"
+        return id.lastPathComponent+"/"+token
+    }
+    init(id:URL,marks:[Mark],frozenImage:CGImage?=nil,capture:Mark?=nil,revision:UUID?=nil) {
+        self.id=id
+        self.marks=marks
+        self.frozenImage=frozenImage
+        self.capture=capture ?? marks[0]
+        self.revision=revision
+    }
+    var first: Mark { marks.first ?? capture }
     var sources:String {
+        if marks.isEmpty { return L("无标注","No marks") }
         var seen=Set<String>()
         return marks.map { $0.displayApp ?? L("未知应用","Unknown app") }.filter { seen.insert($0).inserted }.joined(separator:L("、",", "))
     }
     var title: String {
-        let mark=first
+        guard let mark=marks.first else { return L("未标注的截图","Unmarked screenshot") }
         let text=mark.note.isEmpty ? mark.selected.displayText : mark.note
         return text.isEmpty ? mark.summary : text.replacingOccurrences(of:"\n",with:" ")
     }
     func matches(_ query:String) -> Bool {
-        query.isEmpty || marks.contains { mark in
-            [mark.note,mark.selected.text,mark.sourceApp ?? "",mark.preset?.name ?? "",mark.signal,mark.summary,mark.intent?.name ?? "",mark.intent?.instruction ?? "",
+        query.isEmpty || marks.indices.contains { matches(query,at:$0) }
+    }
+    func matches(_ query:String,at i:Int)->Bool {
+        if query.isEmpty { return true }
+        let mark=marks[i]
+        return [mark.note,mark.selected.text,mark.sourceApp ?? "",mark.preset?.name ?? "",mark.signal,mark.summary,mark.intent?.name ?? "",mark.intent?.instruction ?? "",
              mark.preset?.displayName ?? "",mark.intent?.displayName ?? "",mark.intent?.displayInstruction ?? "",mark.selected.displayText]
                 .contains { $0.localizedCaseInsensitiveContains(query) }
-        }
     }
 }
 
@@ -33,18 +59,103 @@ final class HistoryList: ObservableObject {
     var selection:URL? {
         get { cursor }
         set {
+            if cursor != newValue { resetPin() }
             cursor=newValue; anchor=newValue
             selected=newValue.map { [$0] } ?? []
         }
     }
+    let dragSession=UUID()
+    @Published var checked=Set<String>()
+    var lastChecked:String?
+    @Published var destination:UUID? {
+        didSet { store.set(destination?.uuidString,forKey:"captureTask") }
+    }
+    @Published private var overrides:[String:String] {
+        didSet { store.set(overrides,forKey:"markTasks") }
+    }
+    var destinations:[RecordTask] { [.workspace]+tasks }
+    var destinationName:String { tasks.first { $0.id==destination }?.name ?? RecordTask.workspace.name }
+    // Snapshot the filing rules before handing archive I/O to a background thread.
+    func captureFolders()->(String)->Bool {
+        let assigned=Set(tasks.flatMap(\.records))
+        let own=tasks.first { $0.id==destination }?.records
+        let key=destination?.uuidString ?? "-"
+        let extra=Set(overrides.compactMap { $0.value==key ? String($0.key.prefix(while:{$0 != "/"})) : nil })
+        return { extra.contains($0) || (own?.contains($0) ?? !assigned.contains($0)) }
+    }
+    func captureScope()->(HistoryGroup,Int)->Bool {
+        let byMark=overrides,folders=tasks.first { $0.id==destination }?.records
+        let assigned=destination==nil ? Set(tasks.flatMap(\.records)) : []
+        let key=destination?.uuidString ?? "-"
+        return { group,i in
+            if let value=byMark[group.key(i)] { return value==key }
+            let folder=group.id.lastPathComponent
+            return folders?.contains(folder) ?? !assigned.contains(folder)
+        }
+    }
+    func owner(_ group:HistoryGroup,_ i:Int)->UUID? {
+        if let value=overrides[group.key(i)] { return UUID(uuidString:value) }
+        return tasks.first { $0.records.contains(group.id.lastPathComponent) }?.id
+    }
+    func assignMarks(_ keys:Set<String>,to task:UUID?) {
+        guard task==nil || tasks.contains(where:{$0.id==task}) else { return }
+        var next=overrides
+        for key in keys { next[key]=task?.uuidString ?? "-" }
+        overrides=next
+    }
+    func indices(_ group:HistoryGroup)->[Int] {
+        group.marks.indices.filter { i in
+            if case .task(let id)=filter, owner(group,i) != RecordTask.assignment(id) { return false }
+            return group.matches(query,at:i)
+        }
+    }
+    func batch(_ rows:[HistoryGroup])->[HistoryGroup] {
+        if !checked.isEmpty {
+            return groups.compactMap { group in
+                let ids=group.marks.indices.filter { checked.contains(group.key($0)) }
+                return ids.isEmpty ? nil : group.slice(ids)
+            }
+        }
+        let frames=chosen(in:rows)
+        return frames.map { group in
+            let ids=indices(group)
+            if frames.count==1, let activeMark,activeMark.group==group.id,ids.contains(activeMark.index) {
+                return group.slice([activeMark.index])
+            }
+            return group.slice(ids)
+        }
+    }
+    func toggle(_ keys:[String]) {
+        if checked.isSuperset(of:keys) { checked.subtract(keys) } else { checked.formUnion(keys) }
+        lastChecked=keys.last
+    }
+    func focus(_ group:HistoryGroup,_ i:Int,rows:[HistoryGroup],modifiers:NSEvent.ModifierFlags=[]) {
+        let key=group.key(i)
+        if modifiers.contains(.shift),let lastChecked {
+            let ordered=rows.flatMap { row in indices(row).map { row.key($0) } }
+            if let a=ordered.firstIndex(of:lastChecked),let b=ordered.firstIndex(of:key) {
+                checked.formUnion(ordered[min(a,b)...max(a,b)])
+            } else { toggle([key]) }
+        } else if modifiers.contains(.command) {
+            if checked.isEmpty,let activeMark,let prev=rows.first(where:{$0.id==activeMark.group}),
+               indices(prev).contains(activeMark.index),prev.key(activeMark.index) != key {
+                checked.insert(prev.key(activeMark.index))
+            }
+            toggle([key])
+        }
+        selection=group.id
+        selectPin(i,in:group)
+        lastChecked=key
+    }
+    func clearChecked() { checked.removeAll(); lastChecked=nil; selection=cursor }
     @Published private var activeMark:(group:URL,index:Int)?
     func pin(in group:HistoryGroup)->Int {
-        guard let activeMark,activeMark.group==group.id,group.marks.indices.contains(activeMark.index) else { return 0 }
+        guard let activeMark,activeMark.group==group.id,group.marks.indices.contains(activeMark.index),indices(group).contains(activeMark.index) else { return indices(group).first ?? -1 }
         return activeMark.index
     }
     func selectPin(_ index:Int,in group:HistoryGroup) {
         guard group.marks.indices.contains(index) else { return }
-        activeMark=(group.id,index)
+        if activeMark?.group != group.id || activeMark?.index != index { activeMark=(group.id,index) }
     }
     func resetPin() {
         if activeMark != nil { activeMark=nil }
@@ -52,15 +163,66 @@ final class HistoryList: ObservableObject {
     @Published var removal:[HistoryGroup]?
     @Published var reveal:URL?
     @Published var searchRequest=0
-    enum Filter:String,CaseIterable {
-        case all="全部记录", favorites="我的收藏", pending="稍后处理"
-        var title:String {
-            switch self {
-            case .all: return L("全部记录","All records")
-            case .favorites: return L("我的收藏","Favorites")
-            case .pending: return L("稍后处理","Later")
-            }
+    enum Filter:Hashable { case all,favorites,pending,task(UUID) }
+    var filterTitle:String {
+        switch filter {
+        case .all: return L("全部记录","All records")
+        case .favorites: return L("我的收藏","Favorites")
+        case .pending: return L("稍后处理","Later")
+        case .task: return activeTask?.name ?? L("任务","Tasks")
         }
+    }
+    @Published var taskForm:TaskForm?
+    @Published var deletingTask:RecordTask?
+    @Published private(set) var tasks:[RecordTask] {
+        didSet { store.set(try? JSONEncoder().encode(tasks),forKey:"recordTasks") }
+    }
+    var activeTask:RecordTask? {
+        guard case .task(let id)=filter else { return nil }
+        return destinations.first { $0.id==id }
+    }
+    func captureDestination(practice:Bool,pane:Pane?)->UUID? {
+        practice ? nil : destination
+    }
+    func didSave(_ folder:URL,task:UUID?) {
+        if let task { assign([folder],to:task) }
+        selection=folder
+    }
+    func openTask(_ id:UUID?) {
+        query=""
+        filter=id.map(Filter.task) ?? .all
+    }
+    func saveTask(_ form:TaskForm,name:String) {
+        let name=name.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !name.isEmpty,!destinations.contains(where:{
+            $0.id != form.task?.id && $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
+        }) else { return }
+        if let task=form.task {
+            if let i=tasks.firstIndex(where:{ $0.id==task.id }) { tasks[i].name=name }
+        } else {
+            let task=RecordTask(id:UUID(),name:name)
+            tasks.insert(task,at:0)
+            if form.keys.isEmpty && form.records.isEmpty { destination=task.id } else { assignMarks(form.keys,to:task.id) }
+            assign(form.records,to:task.id)
+            openTask(task.id)
+        }
+    }
+    func deleteTask(_ task:RecordTask) {
+        if destination==task.id { destination=nil }
+        overrides=overrides.mapValues { $0==task.id.uuidString ? "-" : $0 }
+        if activeTask?.id==task.id { openTask(nil) }
+        tasks.removeAll { $0.id==task.id }
+    }
+    func assign(_ ids:[URL],to taskID:UUID?) {
+        guard !ids.isEmpty,taskID==nil || tasks.contains(where:{ $0.id==taskID }) else { return }
+        let keys=Set(ids.map(\.lastPathComponent))
+        if taskID != nil { overrides=overrides.filter { !keys.contains(String($0.key.prefix(while:{ $0 != "/" }))) } }
+        var next=tasks
+        for i in next.indices {
+            if next[i].id==taskID { next[i].records.formUnion(keys) }
+            else { next[i].records.subtract(keys) }
+        }
+        tasks=next
     }
     @Published var filter:Filter = .all
     var onlyPending:Bool { filter == .pending }
@@ -68,13 +230,23 @@ final class HistoryList: ObservableObject {
     @Published private var favorites:Set<String> { didSet { store.set(Array(favorites),forKey:"favorites") } }
     init(store:UserDefaults) {
         self.store=store
+        tasks=store.data(forKey:"recordTasks").flatMap { try? JSONDecoder().decode([RecordTask].self,from:$0) } ?? []
+        overrides=store.dictionary(forKey:"markTasks") as? [String:String] ?? [:]
+        destination=store.string(forKey:"captureTask").flatMap(UUID.init(uuidString:))
         favorites=Set(store.stringArray(forKey:"favorites") ?? [])
+        if !tasks.contains(where:{ $0.id==destination }) { destination=nil }
     }
     func starred(_ group:HistoryGroup)->Bool { favorites.contains(group.id.lastPathComponent) }
     func star(_ group:HistoryGroup) { favorites.formSymmetricDifference([group.id.lastPathComponent]) }
     func visible(_ bridge:Bridge)->[HistoryGroup] {
-        groups.filter { group in
-            (filter == .all || (filter == .favorites ? starred(group) : bridge.queued(group))) && group.matches(query)
+        return groups.filter { group in
+            guard group.matches(query) else { return false }
+            switch filter {
+            case .all: return true
+            case .favorites: return starred(group)
+            case .pending: return bridge.queued(group)
+            case .task: return !indices(group).isEmpty
+            }
         }
     }
     func chosen(in rows:[HistoryGroup])->[HistoryGroup] { rows.filter { selected.contains($0.id) } }
@@ -101,6 +273,7 @@ final class HistoryList: ObservableObject {
         } else { selection=id }
     }
     func selectAll(_ rows:[HistoryGroup]) {
+        resetPin()
         anchor=rows.first?.id
         cursor=rows.last?.id
         selected=Set(rows.map(\.id))
@@ -120,6 +293,7 @@ final class HistoryList: ObservableObject {
         let url:URL
         let favorite:Bool
         let pending:Bool
+        let task:UUID?
     }
     private var undoStack=[[Trashed]]()
     private var redoStack=[[HistoryGroup]]()
@@ -145,17 +319,21 @@ final class HistoryList: ObservableObject {
         for group in targets {
             do {
                 if let url=try move(group.id) {
-                    undo.append(Trashed(group:group,url:url,favorite:starred(group),pending:bridge.queued(group)))
+                    undo.append(Trashed(group:group,url:url,favorite:starred(group),pending:bridge.queued(group),
+                                        task:tasks.first { $0.records.contains(group.id.lastPathComponent) }?.id))
                 }
+                checked.subtract(group.marks.indices.map(group.key))
                 moved.insert(group.id)
             } catch { failure=error.localizedDescription }
         }
         if !moved.isEmpty {
+            refreshing=nil
             generation += 1
             if redoStack.last?.map(\.id)==batch.map(\.id) { redoStack.removeLast() }
             else { redoStack.removeAll() }
             if !undo.isEmpty { undoStack.append(undo) }
             let keys=moved.map(\.lastPathComponent)
+            assign(Array(moved),to:nil)
             favorites.subtract(keys)
             bridge.pending.subtract(keys)
             groups.removeAll { moved.contains($0.id) }
@@ -181,29 +359,53 @@ final class HistoryList: ObservableObject {
                 try FileManager.default.moveItem(at:entry.url,to:target)
                 if entry.favorite { favorites.insert(target.lastPathComponent) }
                 if entry.pending { bridge.pending.insert(target.lastPathComponent) }
+                if let task=entry.task,let i=tasks.firstIndex(where:{ $0.id==task }) { tasks[i].records.insert(target.lastPathComponent) }
                 restored.append(entry.group)
             } catch { failed.append(entry) }
         }
         if !failed.isEmpty { undoStack.append(failed) }
         if !restored.isEmpty {
+            refreshing=nil
             generation += 1
             redoStack.append(restored)
-            groups=(groups+restored).sorted { $0.first.date>$1.first.date }
+            groups=(groups+restored).sorted { $0.capture.date>$1.capture.date }
             let ids=Set(restored.map(\.id))
             let matches=visible(bridge).filter { ids.contains($0.id) }
             if !matches.isEmpty { selectAll(matches); reveal=matches.first?.id }
         }
         bridge.notice=L("已恢复 \(restored.count) 组","Restored · \(restored.count)")+(failed.isEmpty ? "" : L("，\(failed.count) 组无法恢复，请检查废纸篓与原目录。"," · Could not restore \(failed.count). Check the Trash and the original folder."))
     }
+    @Published private(set) var unreadable=0
     @Published var query=""
     private var generation=0
+    private var refreshing:Archive?
+    func commit(_ group:HistoryGroup) { commit(group,addingTo:activeTask?.id) }
+    func commit(_ group:HistoryGroup,addingTo task:UUID?) {
+        if let index=groups.firstIndex(where:{ $0.id==group.id }) {
+            let old=groups[index]
+            let before=Set(old.marks.indices.map(old.key))
+            let after=Set(group.marks.indices.map(group.key))
+            checked.subtract(before.subtracting(after))
+            if let task {
+                let fresh=after.subtracting(before).filter { overrides[$0]==nil }
+                if !fresh.isEmpty { assignMarks(fresh,to:RecordTask.assignment(task)) }
+            }
+            groups[index]=group
+        }
+        if let refreshing { refresh(refreshing) }
+    }
     func refresh(_ store:Archive) {
+        refreshing=store
         generation += 1
         let version=generation
         DispatchQueue.global(qos:.userInitiated).async { [self] in
-            let groups=store.recent().map { HistoryGroup(id:$0.0,marks:store.read($0.0,first:$0.1)) }
+            let records=store.recent()
+            let groups=records.compactMap { try? store.record($0.0,first:$0.1) }
             DispatchQueue.main.async {
-                if self.generation == version { self.groups=groups }
+                guard self.generation==version else { return }
+                self.refreshing=nil
+                self.unreadable=records.count-groups.count
+                self.groups=groups
             }
         }
     }
@@ -222,48 +424,120 @@ struct HomeView:View {
     private var visible:[HistoryGroup] {
         history.visible(bridge)
     }
-    private var chosen:[HistoryGroup] { history.chosen(in:visible) }
-    private var current:HistoryGroup? { chosen.first { $0.id==history.selection } ?? chosen.first }
+    private var chosen:[HistoryGroup] { history.batch(visible) }
+    private var current:HistoryGroup? { visible.first { $0.id==history.selection } }
+    @ViewState private var expanded=Set<URL>()
+    @ViewState private var showSelected=false
 
-    private func entry(_ group:HistoryGroup,rows:[HistoryGroup])->some View {
-        let date=group.first.date
-        let chosen=history.selected.contains(group.id)
-        return Button {
-            searching=false
-            history.select(group.id,in:rows,modifiers:history.clickModifiers)
-        } label:{
-            VStack(alignment:.leading,spacing:6) {
-                HStack(spacing:5) {
-                    Text(group.title).lineLimit(2).font(.system(size:14,weight:.medium)).multilineTextAlignment(.leading).fixedSize(horizontal:false,vertical:true)
-                    Spacer(minLength:2)
-                    if history.starred(group) { Image(systemName:"star.fill").foregroundStyle(.orange).font(.caption) }
-                    if bridge.queued(group) { Circle().fill(Color.accentColor).frame(width:6,height:6) }
-                }
-                HStack(spacing:4) {
-                    Image(systemName:group.first.sourceApp=="练习" ? "graduationcap" : "macwindow").frame(width:16)
-                    Text(group.sources+L(" · \(group.marks.count) 处"," · Marks \(group.marks.count)")).lineLimit(1).help(group.sources)
-                    Spacer()
-                    Text(date,style:.time).monospacedDigit()
-                }.font(.caption).foregroundStyle(.secondary)
-            }.padding(.horizontal,11).padding(.vertical,12).frame(maxWidth:.infinity,alignment:.leading)
-                .background(chosen ? Color.accentColor.opacity(0.14) : .clear,in:RoundedRectangle(cornerRadius:9))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain)
-        .accessibilityAddTraits(chosen ? .isSelected : [])
-        .contextMenu { actions(group) }
+    private func tick(_ keys:[String])->some View {
+        let all=history.checked.isSuperset(of:keys)
+        let someChecked = !history.checked.isDisjoint(with:keys)
+        return Button { history.toggle(keys) } label:{
+            Image(systemName:all ? "checkmark.square.fill" : (someChecked ? "minus.square.fill" : "square"))
+                .foregroundStyle(someChecked ? Color.accentColor : Color.secondary.opacity(0.65))
+                .frame(width:20,height:22).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(all ? L("取消勾选","Uncheck") : L("勾选，可跨任务多选","Check across tasks"))
     }
-    @ViewBuilder private func actions(_ group:HistoryGroup)->some View {
-        let batch=history.selected.contains(group.id) ? chosen : [group]
-        Button(L("复制标注","Copy marks")) { bridge.copy(groups:batch) }.disabled(bridge.busy)
-        Button(L("预览并编辑…","Preview & edit…")) { bridge.prepare(groups:batch) }.disabled(bridge.busy)
-        Divider()
-        if batch.count==1 {
-            Button(history.starred(group) ? L("取消收藏","Remove from favorites") : L("收藏","Add to favorites")) { history.star(group) }
-            Button(bridge.queued(group) ? L("移出稍后处理","Remove from Later") : L("加入稍后处理","Add to Later")) { bridge.toggle(group) }
+    private func line(_ group:HistoryGroup,_ index:Int,rows:[HistoryGroup])->some View {
+        let mark=group.marks[index]
+        let key=group.key(index)
+        let active=history.selection==group.id && history.pin(in:group)==index
+        let text=mark.note.isEmpty ? mark.selected.displayText : mark.note
+        return HStack(spacing:3) {
+            tick([key])
+            Button {
+                searching=false
+                history.focus(group,index,rows:rows,modifiers:history.clickModifiers)
+            } label:{
+                HStack(spacing:4) {
+                    Text("\(index+1)").font(.caption.monospacedDigit().bold())
+                        .foregroundStyle(active ? Color.accentColor : Color.secondary)
+                    Text(text.isEmpty ? mark.summary : text)
+                        .font(.system(size:13,weight:active ? .medium : .regular))
+                        .foregroundStyle(mark.note.isEmpty ? Color.secondary : Color.primary)
+                        .lineLimit(1).frame(maxWidth:.infinity,alignment:.leading)
+                }.frame(height:25).contentShape(Rectangle())
+            }.buttonStyle(.plain).help(text)
+        }.padding(.horizontal,3)
+            .background(active ? Color.accentColor.opacity(0.17) : Color.clear,in:RoundedRectangle(cornerRadius:6))
+            .taskDragSource(MarkTransfer(session:history.dragSession,keys:[key]))
+            .contextMenu { actions(group,indices:[index]) }
+    }
+    private func entry(_ group:HistoryGroup,rows:[HistoryGroup])->some View {
+        let ids=history.indices(group)
+        let open=expanded.contains(group.id) || !history.query.isEmpty
+        let keys=ids.map(group.key)
+        let selected=history.selection==group.id
+        return VStack(alignment:.leading,spacing:5) {
+            HStack(spacing:5) {
+                if !keys.isEmpty { tick(keys) }
+                Button {
+                    searching=false
+                    history.resetPin()
+                    history.select(group.id,in:rows,modifiers:history.clickModifiers)
+                } label:{
+                    HStack(spacing:4) {
+                        Text(group.sources).lineLimit(1).font(.callout.weight(.semibold))
+                        Spacer(minLength:0)
+                        if history.starred(group) { Image(systemName:"star.fill").foregroundStyle(.orange) }
+                        if bridge.queued(group) { Circle().fill(Color.accentColor).frame(width:6,height:6) }
+                        Text(group.capture.date,style:.time).monospacedDigit().foregroundStyle(.secondary)
+                    }.font(.caption).frame(height:22).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(group.sources)
+                Menu { actions(group,indices:ids) } label:{ Image(systemName:"ellipsis") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help(L("管理画面","Manage frame"))
+            }
+            HStack(alignment:.top,spacing:6) {
+                Button {
+                    searching=false
+                    history.resetPin()
+                    history.select(group.id,in:rows,modifiers:history.clickModifiers)
+                } label:{ Miniature(group:group) }.buttonStyle(.plain).help(L("选择此画面","Select frame"))
+                    .taskDragSource(MarkTransfer(session:history.dragSession,keys:Set(keys)))
+                VStack(alignment:.leading,spacing:1) {
+                    if ids.isEmpty { Text(group.title).font(.caption).foregroundStyle(.secondary) }
+                    ForEach(Array(ids.prefix(open ? ids.count : 3)),id:\.self) { i in line(group,i,rows:rows) }
+                    if ids.count>3 && history.query.isEmpty {
+                        Button(open ? L("收起","Collapse") : L("展开其余 \(ids.count-3) 条","Show \(ids.count-3) more")) {
+                            expanded.formSymmetricDifference([group.id])
+                        }.buttonStyle(.link).font(.caption)
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }
+        }.padding(8).frame(maxWidth:.infinity,alignment:.leading)
+            .background(selected ? Color.accentColor.opacity(0.07) : Color.clear,in:RoundedRectangle(cornerRadius:10))
+            .contextMenu { actions(group,indices:ids) }
+    }
+    private func actions(_ group:HistoryGroup,indices:[Int])->some View {
+        let keys=Set(indices.map(group.key))
+        let useChecks = !keys.isEmpty && history.checked.isSuperset(of:keys)
+        let batch=useChecks ? chosen : [group.slice(indices)]
+        let moveKeys=useChecks ? history.checked : keys
+        let canCopy = !moveKeys.isEmpty && !bridge.busy
+        return Group {
+            Button(L("复制 \(moveKeys.count) 条","Copy \(moveKeys.count)")) { bridge.copy(groups:batch) }.disabled(!canCopy)
+            Button(L("预览并编辑…","Preview & edit…")) { bridge.prepare(groups:batch) }.disabled(!canCopy)
+            moveMenu(moveKeys)
+            Divider()
+            Button(history.starred(group) ? L("取消整组收藏","Unfavorite frame") : L("收藏整组","Favorite frame")) { history.star(group) }
+            Button(bridge.queued(group) ? L("整组移出稍后处理","Remove frame from Later") : L("整组加入稍后处理","Add frame to Later")) { bridge.toggle(group) }
+            Button(L("在 Finder 显示","Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([group.id]) }
+            if indices.count==group.marks.count && history.checked.isEmpty {
+                Divider()
+                Button(L("整组移到废纸篓…","Move entire frame to Trash…"),role:.destructive) { history.removal=[group] }.disabled(bridge.busy)
+            }
         }
-        Button(L("在 Finder 显示","Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(batch.map(\.id)) }
-        Divider()
-        Button(L("移到废纸篓（\(batch.count) 组）…","Move to Trash (\(batch.count))…"),role:.destructive) { history.removal=batch }.disabled(bridge.busy)
+    }
+    private func moveMenu(_ keys:Set<String>)->some View {
+        Menu(L("移到任务","Move to task")) {
+            Button(L("新建任务…","New task…")) { history.taskForm=TaskForm(keys:keys) }
+            Divider()
+            ForEach(history.tasks) { task in
+                Button(task.name) { history.assignMarks(keys,to:task.id) }
+            }
+            Button(L("移出任务","Remove from task")) { history.assignMarks(keys,to:nil) }
+        }.disabled(keys.isEmpty)
     }
     private func heading(_ date:Date)->String {
         if Calendar.current.isDateInToday(date) { return L("今天","Today") }
@@ -272,12 +546,12 @@ struct HomeView:View {
     }
     private var timeline:some View {
         let matches=visible
-        let days=Dictionary(grouping:matches) { Calendar.current.startOfDay(for:$0.first.date) }
+        let days=Dictionary(grouping:matches) { Calendar.current.startOfDay(for:$0.capture.date) }
         return VStack(spacing:0) {
             HStack {
-                Text(history.filter.title).font(.system(size:18,weight:.semibold))
+                Text(history.filterTitle).font(.system(size:18,weight:.semibold)).lineLimit(1).help(history.filterTitle)
                 Spacer()
-                Text(history.selected.count>1 ? L("已选 \(history.selected.count) 组","\(history.selected.count) selected") : L("\(matches.count) 组","\(matches.count)")).foregroundStyle(.secondary).monospacedDigit()
+                Text(!history.checked.isEmpty ? L("已选 \(history.checked.count) 条","\(history.checked.count) checked") : L("\(matches.count) 组","\(matches.count)")).foregroundStyle(.secondary).monospacedDigit()
             }.padding(.horizontal,18).frame(height:60)
             HStack(spacing:6) {
                 Button { searching=true } label:{ Image(systemName:"magnifyingglass") }
@@ -292,6 +566,10 @@ struct HomeView:View {
                 .background(Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:8))
                 .overlay(RoundedRectangle(cornerRadius:8).stroke(searching ? Color.accentColor : .clear))
                 .padding(.horizontal,13).padding(.bottom,10)
+            if history.unreadable>0 {
+                Text(L("有 \(history.unreadable) 组批注无法读取，请检查归档。","Cannot read \(history.unreadable) records. Check the archive."))
+                    .font(.caption).foregroundStyle(.orange).padding(.horizontal,12)
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment:.leading,spacing:2) {
@@ -312,65 +590,43 @@ struct HomeView:View {
             }
         }.background(Color(nsColor:.controlBackgroundColor).opacity(0.55))
     }
-    private func markRow(_ group:HistoryGroup,_ i:Int,showApp:Bool)->some View {
-        let m=group.marks[i]
-        let pin=history.pin(in:group)
-        return Button { history.selectPin(i,in:group) } label:{
-            HStack(alignment:.top,spacing:11) {
-                Image(nsImage:RecordMark.badgeImage(m,index:i)).fixedSize()
-                    .accessibilityLabel(L("标注 \(i+1)，\(m.count) 次","Mark \(i+1), count \(m.count)"))
-                VStack(alignment:.leading,spacing:5) {
-                    HStack(alignment:.firstTextBaseline,spacing:9) {
-                        Text(m.intent?.displayName ?? SignalIntent.standard(m.signal).displayName).font(.headline)
-                        Text(m.note.isEmpty ? m.selected.displayText : m.note).lineLimit(pin==i ? nil : 1)
-                    }
-                    if showApp {
-                        Text(m.displayApp ?? L("未知应用","Unknown app")).font(.caption).foregroundStyle(.secondary)
-                    }
-                    if pin==i,let intent=m.intent,!intent.instruction.isEmpty {
-                        Text(intent.displayInstruction).font(.callout).foregroundStyle(.secondary)
-                    }
-                }.padding(.top,2)
-                Spacer()
-            }.padding(10).background(Color.secondary.opacity(pin==i ? 0.08 : 0),in:RoundedRectangle(cornerRadius:8)).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+    private func detail(_ group:HistoryGroup)->some View {
+        RecordThumbnail(group:group,visible:prefs.pane==nil,allowed:Set(history.indices(group)),selected:history.pin(in:group))
+            .id(group.id).frame(maxWidth:.infinity,maxHeight:.infinity)
     }
-    private func detail(_ group:HistoryGroup,height:CGFloat)->some View {
-        let source=group.first.verifiedApp
-        let showApp=group.marks.contains { $0.verifiedApp != source }
-        return ScrollViewReader { proxy in
-            VStack(alignment:.leading,spacing:15) {
-                HStack {
-                    Text(group.title).font(.system(size:22,weight:.semibold)).lineLimit(2).textSelection(.enabled)
-                    Spacer(minLength:0)
-                }
-                RecordThumbnail(group:group,selected:history.pin(in:group),height:max(240,height*0.49),
-                                visible:prefs.pane==nil) { index in
-                    history.selectPin(index,in:group)
-                    proxy.scrollTo(index)
-                }
-                HStack {
-                    Text(L("标注","Marks")).font(.headline)
-                    Text(L("\(group.marks.count) 处","\(group.marks.count)")).foregroundStyle(.secondary)
-                }.padding(.top,4)
-                VStack(spacing:2) {
-                    ForEach(group.marks.indices,id:\.self) { i in markRow(group,i,showApp:showApp).id(i) }
-                }
-            }.frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,26).padding(.bottom,16)
-        }
-    }
-    private func footer(_ batch:[HistoryGroup],group:HistoryGroup)->some View {
-        HStack(spacing:10) {
-            if batch.count>1 {
-                Button(L("取消多选","Deselect others")) { history.selection=group.id }
+    private func footer(_ batch:[HistoryGroup])->some View {
+        let count=batch.reduce(0) { $0+$1.marks.count }
+        return HStack(spacing:9) {
+            if !history.checked.isEmpty {
+                Button(L("已选 \(count) 条","\(count) checked")) { showSelected.toggle() }
+                    .popover(isPresented:$showSelected) {
+                        ScrollView {
+                            VStack(alignment:.leading,spacing:6) {
+                                ForEach(batch) { part in
+                                    Text(part.sources).font(.headline)
+                                    ForEach(part.marks.indices,id:\.self) { i in
+                                        let mark=part.marks[i]
+                                        HStack {
+                                            Text("#\(part.numbers?[i] ?? i+1)  "+(mark.note.isEmpty ? mark.selected.displayText : mark.note)).lineLimit(3)
+                                            Spacer()
+                                            Button { history.toggle([part.key(i)]) } label:{ Image(systemName:"xmark") }
+                                                .help(L("取消勾选","Uncheck"))
+                                        }
+                                    }
+                                }
+                            }.padding(14)
+                        }.frame(width:310,height:240)
+                    }
+                Button { history.clearChecked() } label:{ Image(systemName:"xmark.circle") }.buttonStyle(.plain).help(L("清空勾选","Clear checks"))
+                moveMenu(history.checked).fixedSize()
             }
-            Spacer(minLength:4)
-            Button(L("预览并编辑…","Preview & edit…")) { bridge.prepare(groups:batch) }
-            Button(L("复制标注","Copy marks")) { bridge.copy(groups:batch) }
-                .buttonStyle(.borderedProminent)
-                .help(L("按照设置中的模式复制所选标注  ⌘C","Copy selected marks using your settings  ⌘C"))
-        }.controlSize(.large).disabled(bridge.busy)
-            .padding(.horizontal,24).frame(height:68)
+            Spacer(minLength:0)
+            Button { bridge.prepare(groups:batch) } label:{ Image(systemName:"doc.text.magnifyingglass") }
+                .help(L("预览并编辑…","Preview & edit…")).disabled(bridge.busy || count==0)
+            Button(L("复制 \(count) 条","Copy \(count)")) { bridge.copy(groups:batch) }
+                .buttonStyle(.borderedProminent).disabled(bridge.busy || count==0)
+                .help(L("复制所选标注  ⌘C","Copy selected marks  ⌘C"))
+        }.padding(.horizontal,14).frame(height:55)
     }
     @ViewBuilder private var empty:some View {
         VStack(spacing:14) {
@@ -381,6 +637,12 @@ struct HomeView:View {
                 Image(systemName:"magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
                 Text(L("没有匹配的标注","No matching marks")).font(.title2.bold())
                 Button(L("清空搜索","Clear search")) { history.query="" }
+            } else if history.activeTask != nil {
+                Image(systemName:"folder").font(.largeTitle).foregroundStyle(.secondary)
+                Text(L("任务中还没有记录","This task has no records")).font(.title2.bold())
+                Text(L("点靶心设置保存位置，也可从全部记录拖入标注。","Use the target to set the destination or drag marks from All records."))
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Button(L("浏览全部记录","Show all records")) { history.openTask(nil) }
             } else if history.filter != .all {
                 Image(systemName:history.onlyPending ? "clock" : "star").font(.largeTitle).foregroundStyle(.secondary)
                 Text(history.onlyPending ? L("没有需要稍后处理的标注","Nothing saved for later") : L("还没有收藏的标注","No favorites yet")).font(.title2.bold())
@@ -389,7 +651,7 @@ struct HomeView:View {
                 Image(nsImage:prefs.appIcon.image).resizable().frame(width:86,height:86)
                 Text("Point. Ping. Ask.").font(.system(size:30,weight:.bold,design:.rounded))
                 Text(L("指到哪里，问到哪里。","Point anywhere. Ask anything.")).font(.title3).foregroundStyle(.secondary)
-                Text(prefs.wheelActive ? L("拖动打 Ping，直接打字补充说明。","Drag to ping, then type a note.") : L("单击写批注，按住空格拖动框选。","Click to add a note. Hold Space and drag to select an area."))
+                Text(prefs.wheelActive ? L("拖动打 Ping，直接打字补充说明。","Drag to ping, then type a note.") : L("单击标注，按住空格拖动框选。","Click to mark. Hold Space and drag to select an area."))
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top,8)
                 Text(L("按 ","Press ")+prefs.finishKeys[Finish.copy.rawValue].name+L(" 复制标注，再到目标应用按 ⌘V 粘贴。"," to copy. Press ⌘V to paste in another app."))
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -402,36 +664,10 @@ struct HomeView:View {
         let batch=chosen
         let group=current
         return HStack(spacing:0) {
-            timeline.frame(width:size.width<1000 ? 224 : 258)
+            timeline.frame(width:size.width<1000 ? 252 : 295)
             Divider()
             VStack(spacing:0) {
-                if let group {
-                    HStack(spacing:10) {
-                        Label(group.sources,systemImage:"macwindow").lineLimit(1).help(group.sources)
-                        VStack(alignment:.leading,spacing:2) {
-                            Text(group.first.date.formatted(.dateTime.year().month().day().hour().minute().locale(Language.locale)))
-                            if batch.count==1,let name=group.first.preset?.displayName {
-                                Text(L("记录预设 · ","Preset · ")+name).font(.caption).help(name)
-                            }
-                        }.foregroundStyle(.secondary).lineLimit(1)
-                        Spacer(minLength:4)
-                        if batch.count==1 {
-                            Button { history.star(group) } label:{
-                                Image(systemName:history.starred(group) ? "star.fill" : "star")
-                                    .foregroundStyle(history.starred(group) ? Color.orange : .primary)
-                                    .frame(width:26,height:28).contentShape(Rectangle())
-                            }.buttonStyle(.plain).help(history.starred(group) ? L("取消收藏","Remove from favorites") : L("收藏此组","Add to favorites"))
-                        } else {
-                            Text(L("已选 \(batch.count) 组","\(batch.count) selected")).font(.headline).fixedSize()
-                        }
-                        Button { history.removal=batch } label:{
-                            Image(systemName:"trash").frame(width:26,height:28).contentShape(Rectangle())
-                        }.buttonStyle(.plain).disabled(bridge.busy).help(L("移到废纸篓 ⌘⌫","Move to Trash ⌘⌫")).accessibilityLabel(L("移到废纸篓","Move to Trash"))
-                        Menu { actions(group) } label:{ Image(systemName:"ellipsis.circle") }
-                            .menuIndicator(.hidden).fixedSize().help(L("管理此组","Manage record"))
-                    }.frame(height:60).padding(.horizontal,26)
-                    ScrollView { detail(group,height:size.height) }.id(group.id)
-                } else { empty }
+                if let group { detail(group) } else { empty }
                 if !bridge.notice.isEmpty {
                     HStack {
                         if bridge.busy { ProgressView().controlSize(.small) }
@@ -440,12 +676,12 @@ struct HomeView:View {
                         if !bridge.busy { Button { bridge.notice="" } label:{ Image(systemName:"xmark") }.buttonStyle(.plain) }
                     }.padding(12).background(Color.accentColor.opacity(0.09))
                 }
-                if let group {
+                if group != nil || !history.checked.isEmpty {
                     Divider()
-                    footer(batch,group:group)
+                    footer(batch)
                 }
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
-        }.onChange(of:group?.id) { history.resetPin() }
+        }
         .onChange(of:visible.map(\.id),initial:true) { _,ids in history.reconcile(ids) }
         .alert(L("将选中的 \(history.removal?.count ?? 0) 组记录移到废纸篓？","Move selection to Trash (\(history.removal?.count ?? 0))?"),
                isPresented:Binding(get:{history.removal != nil},set:{if !$0 { history.removal=nil }}),
@@ -474,9 +710,20 @@ struct HomeView:View {
                     }
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }
+        }.taskDragArea { value,id in
+            if history.accept([value],into:id),let task=history.destinations.first(where:{$0.id==id}) {
+                bridge.notice=L("已移入「\(task.name)」\(value.keys.count) 条","Moved \(value.keys.count) to \(task.name)")
+            }
         }.environment(\.locale,Language.locale)
             .frame(minWidth:865,minHeight:590).background(Color(nsColor:.windowBackgroundColor))
             .onChange(of:prefs.pane) { searching=false; prefs.stopRecording() }
+            .sheet(item:$history.taskForm) { form in TaskEditor(history:history,form:form) }
+            .alert(L("删除任务？","Delete task?"),isPresented:Binding(get:{history.deletingTask != nil},set:{if !$0 { history.deletingTask=nil }}),presenting:history.deletingTask) { task in
+                Button(L("删除任务","Delete task"),role:.destructive) { history.deleteTask(task) }
+                Button(L("取消","Cancel"),role:.cancel) {}
+            } message:{ task in
+                Text(L("删除「\(task.name)」后，截图和批注仍保留在全部记录中。","Deleting “\(task.name)” keeps the screenshots and marks in All records."))
+            }
             .sheet(item:$bridge.outgoing) { item in CopyReview(bridge:bridge,item:item) }
     }
 }
@@ -564,7 +811,7 @@ private struct NavigationRail:View {
             }.frame(maxWidth:.infinity,alignment:.leading).frame(height:39)
                 .foregroundStyle(.white).background(Color.blue.gradient,in:RoundedRectangle(cornerRadius:10))
                 .contentShape(Rectangle())
-        }.buttonStyle(.plain).help(prefs.granted ? label+"  "+shortcut : label).accessibilityLabel(label)
+        }.buttonStyle(.plain).help(prefs.granted ? label+" → "+history.destinationName+"  "+shortcut : label).accessibilityLabel(label)
     }
     var body:some View {
         VStack(spacing:2) {
@@ -582,7 +829,6 @@ private struct NavigationRail:View {
             }.frame(height:61)
             primary
             presets
-            section(L("标注库","Library"))
             row(L("全部记录","All records"),"tray.full",selected:prefs.pane==nil && history.filter == .all,count:history.groups.count) {
                 history.filter = .all; prefs.pane=nil
             }
@@ -592,17 +838,39 @@ private struct NavigationRail:View {
             row(L("稍后处理","Later"),"clock",selected:prefs.pane==nil && history.filter == .pending,count:history.groups.filter(bridge.queued).count) {
                 history.filter = .pending; prefs.pane=nil
             }
+            TaskSection(history:history,prefs:prefs,compact:compact)
             section(L("个性化","Customize"))
             row(L("我的轮盘","My wheels"),"circle.hexagongrid",selected:prefs.pane == .presets) { prefs.pane = .presets }
             row(L("意图库","Intents"),"text.bubble",selected:prefs.pane == .intents) { prefs.pane = .intents }
             row(L("素材库","Assets"),"square.grid.2x2",selected:prefs.pane == .packs) { prefs.pane = .packs }
             row(L("外观与反馈","Appearance"),"slider.horizontal.3",selected:prefs.pane == .sound) { prefs.pane = .sound }
-            Spacer(minLength:10)
             row(L("练习定格","Practice"),"graduationcap",action:practice)
             row(L("设置","Settings"),"gearshape",selected:prefs.pane?.isSetting==true) {
                 if prefs.pane?.isSetting != true { prefs.pane = .general }
             }.keyboardShortcut(",")
         }.padding(.horizontal,11).padding(.bottom,13).frame(width:compact ? 64 : 194)
             .background(.regularMaterial)
+    }
+}
+
+struct Miniature:View {
+    let group:HistoryGroup
+    @ViewState private var image:CGImage?
+    var body:some View {
+        RoundedRectangle(cornerRadius:5).fill(Color.secondary.opacity(0.12))
+            .frame(width:63,height:43)
+            .overlay {
+                if let image { Image(decorative:image,scale:1).resizable().scaledToFit() }
+            }.clipShape(RoundedRectangle(cornerRadius:5))
+            .overlay(RoundedRectangle(cornerRadius:5).strokeBorder(Color.secondary.opacity(0.18)))
+            .task(id:group.id) {
+                let raster=await RecordPictures.load(RecordPictures.source(group),thumbnail:true)
+                guard !Task.isCancelled,let raster else { return }
+                let ratio=min(150/CGFloat(raster.width),100/CGFloat(raster.height))
+                if let context=CGContext(data:nil,width:max(1,Int(CGFloat(raster.width)*ratio)),height:max(1,Int(CGFloat(raster.height)*ratio)),bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) {
+                    context.draw(raster,in:CGRect(x:0,y:0,width:context.width,height:context.height))
+                    image=context.makeImage()
+                }
+            }
     }
 }

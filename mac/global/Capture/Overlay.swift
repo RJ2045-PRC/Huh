@@ -1,3 +1,4 @@
+import Combine
 import AppKit
 import SwiftUI
 
@@ -39,6 +40,13 @@ final class FreezeWindow: EditingWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if !(firstResponder is NSTextView), event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            event.keyCode == 6, let view = contentView as? FreezeView { view.undoLast(); return true }
+        if let view=firstResponder as? FreezeView,
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           event.charactersIgnoringModifiers?.lowercased()=="v",
+           view.canReceiveNote, let text=NSPasteboard.general.string(forType:.string), !text.isEmpty {
+            view.insertText(text)
+            return true
+        }
         if !(firstResponder is NSTextView),let view=contentView as? FreezeView,
            view.handleShortcut(event) { return true }
         return super.performKeyEquivalent(with:event)
@@ -69,7 +77,7 @@ func sampleScreen(_ size: CGSize, wheel:Bool = true) -> CGImage {
             paintText(item[1],at:CGPoint(x:start+30,y:y+225),size:40,color:navy,weight:.bold)
             paintText(item[2],at:CGPoint(x:start+30,y:y+295),size:18,color:i==0 ? .systemGreen : red)
         }
-        let hint = wheel ? L("拖动打 Ping，松手后直接打字","Drag to ping, release and type") : L("单击写批注，按住空格拖动框选","Click to add a note. Hold Space and drag to select.")
+        let hint = wheel ? L("拖动打 Ping，松手后直接打字","Drag to ping, release and type") : L("单击标注，按住空格拖动框选","Click to mark. Hold Space and drag to select.")
         paintText(L("练习画面  ·  ","Practice  ·  ")+hint,at:CGPoint(x:x,y:y+381),size:16,color:navy)
         return true
     }
@@ -108,20 +116,30 @@ final class FreezeView: NSView, NSTextFieldDelegate {
     private var liveWheel:GlassWheel?
     private var practiceLook:WheelAppearance?
     var appearanceChoice:WheelAppearance { practiceLook ?? prefs?.wheelAppearance ?? .floating }
+    private var filing:AnyCancellable?
+    private var lookup=UUID()
+    var taskHistory:HistoryList?
     var prefs:Preferences?
     private var toolbar=NSView()
     private let bar=BarState()
     private var atTop = false
+    var locked:Bool { picked != nil || saving }
     var hasDraft: Bool { !draft.marks.isEmpty || editor != nil || saving }
     var isPractice: Bool { practice }
-    private var hover: Int?
+    var inspectControls=false
+    private var controls=[CGRect]()
+    private var native=[CGRect]()
+    private var hover=PointSelection(at:.zero,groups:[],controls:[])
+    private var inspection:Task<Void,Never>?
+    private var probePoint:CGPoint?
     private var depth: Int?
     private var cursor = CGPoint.zero
     private var parentHint: DispatchWorkItem?
     private var showsParent = false
     private var draggingBox = false
     private var boxKey = false
-    private var editor: NSView?
+    private var editor: MarkCard?
+    private var preview:MarkCard?
     private var input: NSTextField?
     private var saving = false
     private var errorText: String?
@@ -158,21 +176,59 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         anchors = windows
         setupBar()
         let image = original, size = bounds.size
-        cursor = convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from:nil)
+        // Start visual hit testing without waiting for OCR or history lookup.
         DispatchQueue.global(qos:.userInitiated).async { [weak self] in
-            let hash = Archive.fingerprint(image)
-            let candidates = (try? Recognition.recognize(image, size:size)) ?? []
-            let history = archive.recent().flatMap { folder, first -> [Mark] in
-                archive.read(folder, first:first).compactMap { mark in
-                    if mark.screen == size && !hash.isEmpty && hash == mark.fingerprint { return mark }
-                    guard let id = mark.windowID, windows.contains(where:{ $0.id == id }),
-                          let found = mark.located(hash:hash,size:size,window:id,clusters:candidates),
-                          WindowAnchor.at(found.point,in:windows) == id else { return nil }
-                    return found
+            let boxes=ControlBoxes.detect(image,size:size)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.controls=boxes
+                if self.picked==nil && self.depth==nil {
+                    self.updateHover(self.cursor)
+                    self.needsDisplay=true
                 }
             }
-            DispatchQueue.main.async {
-                self?.applyRecognition(candidates, history:history, fingerprint:hash)
+        }
+        cursor = convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from:nil)
+        DispatchQueue.global(qos:.userInitiated).async { [weak self] in
+            guard self != nil else { return }
+            let hash = Archive.fingerprint(image)
+            let candidates = (try? Recognition.recognize(image, size:size)) ?? []
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.applyRecognition(candidates,history:[],fingerprint:hash)
+                self.reloadMarks(archive)
+                self.filing=self.taskHistory?.$destination.dropFirst().receive(on:RunLoop.main).sink { [weak self] _ in
+                    self?.reloadMarks(archive)
+                }
+            }
+        }
+    }
+    private func reloadMarks(_ archive:Archive) {
+        guard !practice else { return }
+        let scope=taskHistory?.captureScope(),windows=anchors,size=bounds.size,hash=fingerprint,candidates=groups
+        let folders=taskHistory?.captureFolders()
+        let request=UUID()
+        lookup=request
+        history=[]; badgeCache=nil; needsDisplay=true
+        DispatchQueue.global(qos:.userInitiated).async { [weak self] in
+            var restored=[Mark]()
+            for (folder,first) in archive.recent(inScope:folders) {
+                guard self != nil else { return }
+                guard let group=try? archive.record(folder,first:first) else { continue }
+                for i in group.marks.indices where scope?(group,i) != false {
+                    let mark=group.marks[i]
+                    if mark.screen==size && !hash.isEmpty && hash==mark.fingerprint {
+                        restored.append(mark)
+                    } else if let id=mark.windowID,windows.contains(where:{ $0.id==id }),
+                              let found=mark.located(hash:hash,size:size,window:id,clusters:candidates),
+                              WindowAnchor.at(found.point,in:windows)==id {
+                        restored.append(found)
+                    }
+                }
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self,self.lookup==request else { return }
+                self.history=restored; self.badgeCache=nil; self.needsDisplay=true
             }
         }
     }
@@ -180,10 +236,8 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         self.fingerprint = fingerprint
         self.history = history
         badgeCache=nil
-        hover = nil
-        depth = nil
         groups = candidates
-        updateHover(cursor)
+        if depth==nil && picked==nil { updateHover(cursor) }
         if picked == nil && !candidates.isEmpty { animateReveal() }
         needsDisplay = true
     }
@@ -209,13 +263,10 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         RunLoop.main.add(timer, forMode:.common)
     }
 
-    private func levels() -> [Target] {
-        guard let hover else { return [] }
-        return groups[hover].levels(at:cursor)
-    }
+    private func levels() -> [Target] { hover.levels }
     private func selectedIndex(in choices:[Target]) -> Int? {
-        guard let hover, !choices.isEmpty else { return nil }
-        return min(depth ?? groups[hover].defaultIndex(in:choices), choices.count-1)
+        guard !choices.isEmpty else { return nil }
+        return min(depth ?? hover.preferred,choices.count-1)
     }
     private func selected() -> Target? {
         let choices = levels()
@@ -224,7 +275,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
     private func scheduleParentHint() {
         parentHint?.cancel()
         showsParent = false
-        guard hover != nil, picked == nil else { return }
+        guard !hover.levels.isEmpty, picked == nil else { return }
         let hint = DispatchWorkItem { [weak self] in
             guard let self, self.picked == nil else { return }
             self.showsParent = true
@@ -234,21 +285,45 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         DispatchQueue.main.asyncAfter(deadline:.now()+0.4, execute:hint)
     }
     private func updateHover(_ point: CGPoint) {
-        let previous = levels()
-        cursor = point
-        let next = groups.firstIndex {
-            $0.target.rect.insetBy(dx:-2,dy:-2).contains(point) && !$0.levels(at:point).isEmpty
+        // Never let late OCR or an AX reply replace a level the user scrolled to.
+        if depth != nil,hypot(point.x-cursor.x,point.y-cursor.y)<=3 { return }
+        if point != cursor || probePoint == nil {
+            inspection?.cancel()
+            probePoint=point
+            native=[]
+            if inspectControls,!practice,
+               let target=WindowAnchor.probe(at:point,in:anchors,screen:bounds.size),
+               let source=WindowAnchor.source(at:point,in:anchors,screen:bounds.size) {
+                let size=bounds.size,blockers=source.fragment?.blockers ?? []
+                inspection=Task { [weak self] in
+                    do { try await Task.sleep(for:.milliseconds(65)) } catch { return }
+                    let read=Task.detached(priority:.userInitiated) { SourceProbe.controlFrames(target) }
+                    let frames=await withTaskCancellationHandler(operation:{ await read.value },onCancel:{ read.cancel() })
+                    guard !Task.isCancelled,let self,self.window != nil,self.cursor==point,
+                          self.depth==nil,self.picked==nil,!frames.isEmpty else { return }
+                    self.native=target.localized(frames,at:point,screen:size,blockers:blockers)
+                    self.updateHover(point)
+                    self.needsDisplay=true
+                }
+            }
         }
-        let changed = next != hover
-        hover = next
-        if changed || previous.map(\.rect) != levels().map(\.rect) {
-            depth = nil
+        let previous=hover.levels.map(\.rect)
+        cursor=point
+        hover=PointSelection(at:point,groups:groups,controls:controls,native:native)
+        if previous != hover.levels.map(\.rect) {
+            depth=nil
             scheduleParentHint()
         }
     }
     override func mouseMoved(with e:NSEvent) {
         guard picked == nil else { return }
-        updateHover(convert(e.locationInWindow,from:nil))
+        let point=convert(e.locationInWindow,from:nil)
+        if preview?.containsApproach(point)==true { return }
+        updateHover(point)
+        if let b=hitBadge(at:point),!b.saved {
+            showPreview(b.index)
+            preview?.approach(from:point)
+        } else if preview?.index != draft.selection { hidePreview() }
         needsDisplay = true
     }
     override func scrollWheel(with e:NSEvent) {
@@ -302,7 +377,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         if let target = selected() { outline(target.rect,blue,2,fill:true) }
         drawMarks()
         if let errorText { pill(errorText,at:CGPoint(x:bounds.midX,y:bounds.midY),color:red) }
-        if let badge = hitBadge(at:cursor) {
+        if preview==nil,let badge = hitBadge(at:cursor) {
             let item = badge.mark
             let instruction = item.intent?.displayInstruction ?? ""
             let note = item.note.isEmpty ? (instruction.isEmpty ? item.selected.displayText : instruction) : item.note
@@ -337,7 +412,8 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         if let selected=draft.selection,let active=all.last(where:{
             !$0.saved && $0.index==selected && $0.frame.contains(point)
         }) { return active }
-        return all.last { $0.frame.contains(point) }
+        if let badge=all.last(where:{ $0.frame.contains(point) }) { return badge }
+        return all.last { !$0.saved && $0.mark.selected.rect.contains(point) }
     }
     private func drawMarks() {
         let all=badges()
@@ -348,12 +424,12 @@ final class FreezeView: NSView, NSTextFieldDelegate {
             active.artwork.draw(index,selected:index)
         }
     }
-    private func setupBar() {
+    func setupBar() {
         guard let prefs else { return }
-        let barView=FreezeBar(state:bar,prefs:prefs,practice:practice,capturesWindows:capturesWindows,
+        let barView=FreezeBar(state:bar,prefs:prefs,history:taskHistory,practice:practice,capturesWindows:capturesWindows,
             close:{ [weak self] in self?.dismiss() },undo:{ [weak self] in self?.undoLast() },
             move:{ [weak self] in self?.moveBar() },finish:{ [weak self] in self?.save($0) })
-        let width=min(740,bounds.width-20)
+        let width=min(taskHistory==nil ? 740 : 900,bounds.width-20)
         toolbar=NSHostingView(rootView:barView)
         toolbar.frame=CGRect(x:bounds.midX-width/2,y:bounds.height-86,width:width,height:64)
         addSubview(toolbar); refresh()
@@ -364,6 +440,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         window?.makeFirstResponder(self)
     }
     private func refresh() {
+        hidePreview()
         badgeCache=nil
         toolbar.isHidden = picked != nil
         bar.enabled = !draft.marks.isEmpty && !saving
@@ -371,7 +448,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         let count = draft.marks.reduce(0) { $0+$1.count }
         if saving { bar.message=L("正在保存…","Saving…") }
         else if draft.marks.isEmpty {
-            bar.message=wheel ? L("拖动打 Ping · 单击批注","Drag to ping · Click to note") : L("单击批注 · 空格拖动框选","Click to note · Space-drag to select")
+            bar.message=wheel ? L("拖动打 Ping · 单击标注","Drag to ping · Click to mark") : L("单击标注 · 空格拖动框选","Click to mark · Space-drag to select")
         } else if let i = draft.selection {
             bar.message=L("直接打字批注 · #\(i+1) 已选","Type a note · #\(i+1) selected")
         } else {
@@ -396,8 +473,10 @@ final class FreezeView: NSView, NSTextFieldDelegate {
     }
     override func mouseDown(with e:NSEvent) {
         guard !saving, picked == nil else { return }
-        window?.makeFirstResponder(self)
         let point = convert(e.locationInWindow,from:nil)
+        // Unhandled clicks in the hosting view can bubble up to the canvas.
+        guard toolbar.isHidden || !toolbar.frame.contains(point) else { return }
+        window?.makeFirstResponder(self)
         updateHover(point)
         errorText=nil
         let hit=selected()
@@ -406,7 +485,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         wheelOpened=false
         wheelSizing=wheel && !draggingBox ? WheelSizing(style:geometry,screen:bounds.size,step:prefs?.wheelSizeStep) : nil
         let fallback = Target(rect:CGRect(x:point.x-10,y:point.y-10,width:20,height:20).intersection(bounds),text:"画面位置",kind:"位置")
-        picked = Pick(target:boxKey ? fallback : (hit ?? fallback),context:boxKey ? "" : (hover.map { groups[$0].target.text } ?? ""),
+        picked = Pick(target:boxKey ? fallback : (hit ?? fallback),context:boxKey ? "" : hover.context,
                       point:point,signal:"标注")
         refresh()
     }
@@ -458,8 +537,12 @@ final class FreezeView: NSView, NSTextFieldDelegate {
             draft.select(b.saved ? nil : b.index)
             if b.saved || e.clickCount >= 2 {
                 editMark(b.mark, index:b.saved ? nil : b.index)
-            } else { resetSelection() }
-        } else { onWindowTarget(pick.point); showEditor(pick) }
+            } else { resetSelection(); showPreview(b.index) }
+        } else {
+            onWindowTarget(pick.point)
+            draft.add(mark(pick))
+            resetSelection()
+        }
     }
     private func pulse(_ pick:Pick) {
         guard prefs?.effects != false,let effect=profile.effect(pick.signal,packs:packs) else { return }
@@ -481,35 +564,50 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         refresh()
         showEditor(pick, note:mark.note, summary:mark.summary)
     }
+    private func hidePreview() {
+        preview?.removeFromSuperview()
+        preview=nil
+    }
+    private func showPreview(_ index:Int) {
+        guard preview?.index != index,draft.marks.indices.contains(index),picked==nil,!saving else { return }
+        hidePreview()
+        let mark=draft.marks[index]
+        let card=MarkCard(title:"#\(index+1)   "+mark.summary+"   "+mark.selected.displayText,
+                          note:mark.note,index:index,edit:{ [weak self] in
+            guard let self else { return }
+            draft.select(index)
+            editMark(mark,index:index)
+        },remove:{ [weak self] in self?.deleteMark(index) },done:{ [weak self] in
+            self?.draft.select(nil)
+            self?.refresh()
+        })
+        let badge=badges().first { !$0.saved && $0.index==index }
+        card.place(near:mark.point,avoiding:badge?.frame ?? mark.selected.rect,in:bounds)
+        addSubview(card)
+        preview=card
+    }
+    private func deleteMark(_ index:Int) {
+        guard !saving else { return }
+        draft.select(index)
+        draft.removeSelected()
+        resetSelection()
+    }
     private func showEditor(_ pick:Pick,note:String = "",summary:String?=nil) {
-        let width=min(bounds.width-16,400), height:CGFloat=146
-        let left=max(8,min(bounds.width-width-8,pick.point.x-22))
-        let top=pick.point.y+height+24<bounds.height ? pick.point.y+18 : pick.point.y-height-18
-        let box = NSVisualEffectView(frame:NSRect(x:left,y:max(8,top),width:width,height:height))
-        box.wantsLayer=true; box.layer?.cornerRadius=14; box.material = .popover; box.state = .active
-        box.blendingMode = .withinWindow
-        let title=NSTextField(labelWithString:(summary ?? (pick.signal == "标注" ? L("标注","Note") : pick.signal))+"   "+pick.target.displayText.replacingOccurrences(of:"\n",with:" "))
-        title.frame=NSRect(x:15,y:104,width:width-30,height:24)
-        title.font = .systemFont(ofSize:15,weight:.semibold); title.lineBreakMode = .byTruncatingTail
-        box.addSubview(title)
-        let field=NSTextField(frame:NSRect(x:16,y:62,width:width-32,height:32))
-        field.font = .systemFont(ofSize:15); field.placeholderString=readingHistory ? L("未填写标注","No note") : L("写下标注，回车后继续打 Ping","Type a note. Press Return to continue.")
-        field.stringValue=note; field.isEditable = !readingHistory; field.isSelectable=true
-        field.delegate=self; field.target=self; field.action=#selector(applyNote)
-        box.addSubview(field); input=field
-        let cancel=NSButton(title:L("取消","Cancel"),target:self,action:#selector(dismiss))
-        cancel.frame=NSRect(x:width-180,y:15,width:76,height:30)
-        let done=NSButton(title:L("确定","OK"),target:self,action:#selector(applyNote))
-        done.frame=NSRect(x:width-98,y:15,width:84,height:30)
-        box.addSubview(cancel); box.addSubview(done)
-        if readingHistory { cancel.isHidden=true; done.title=L("关闭","Close"); done.keyEquivalent="\r" }
-        let info=NSTextField(labelWithString:readingHistory ? L("历史标注","Saved note") : L("本次草稿","Draft"))
-        info.frame=NSRect(x:16,y:20,width:118,height:20); info.textColor = .secondaryLabelColor
-        box.addSubview(info)
-        addSubview(box); editor=box
-        window?.makeFirstResponder(field)
-        if let text = field.currentEditor() as? NSTextView, !readingHistory {
-            text.setSelectedRange(NSRange(location:(note as NSString).length,length:0))
+        let index=editIndex
+        let title=(index.map { "#\($0+1)   " } ?? "")+(summary ?? L("标注","Note"))+"   "+pick.target.displayText
+        let field=readingHistory ? nil : NSTextField()
+        let box=MarkCard(title:title,note:note,index:index,input:field,
+                         remove:index.map { i in { [weak self] in self?.deleteMark(i) } },
+                         cancel:readingHistory ? nil : { [weak self] in self?.dismiss() },
+                         done:{ [weak self] in self?.applyNote() })
+        let obstacle=badges().first { !$0.saved && $0.index==index }?.frame
+        let fallback=CGRect(x:pick.point.x-14,y:pick.point.y<48 ? pick.point.y+18 : pick.point.y-46,width:36,height:26)
+        box.place(near:pick.point,avoiding:obstacle ?? fallback,in:bounds)
+        addSubview(box); editor=box; input=box.field
+        if let field {
+            field.delegate=self
+            window?.makeFirstResponder(field)
+            (field.currentEditor() as? NSTextView)?.setSelectedRange(NSRange(location:(note as NSString).length,length:0))
         }
         needsDisplay=true
     }
@@ -529,10 +627,9 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         refresh()
     }
     @objc private func applyNote() {
-        guard let pick=picked, let input else { return }
+        guard picked != nil, let input else { return }
         let note=String((input.currentEditor()?.string ?? input.stringValue).prefix(2000))
         if let i=editIndex { draft.edit(i,note:note) }
-        else if !readingHistory { draft.add(mark(pick,note:note)) }
         resetSelection()
     }
     func handleShortcut(_ e:NSEvent)->Bool {
@@ -555,8 +652,19 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         if picked != nil { resetSelection() } else { onClose() }
     }
     func cancelLayer() {
-        if !saving, picked == nil, draft.selection != nil { draft.select(nil); refresh() }
+        if !saving, picked == nil, preview != nil || draft.selection != nil { draft.select(nil); refresh() }
         else { dismiss() }
+    }
+    fileprivate var canReceiveNote:Bool { !locked && draft.selection != nil }
+    private func noteEditor() -> NSTextView? {
+        if canReceiveNote, let index=preview?.index ?? draft.selection {
+            draft.select(index)
+            editMark(draft.marks[index],index:index)
+        }
+        return input?.currentEditor() as? NSTextView
+    }
+    override func insertText(_ string:Any) {
+        insertText(string,replacementRange:NSRange(location:NSNotFound,length:0))
     }
     override func keyDown(with e:NSEvent) {
         guard !e.isARepeat,!handleShortcut(e) else { return }
@@ -574,19 +682,17 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         case 36,76: if editor != nil { applyNote() }
         case 48: moveBar()
         case 51,117:
-            if !saving, picked == nil {
-                draft.removeSelected()
-                refresh()
+            if !saving, picked == nil, let index = preview?.index ?? draft.selection {
+                deleteMark(index)
             }
         default:
-            guard !saving, picked == nil, let index = draft.selection,
+            guard canReceiveNote,
                   e.modifierFlags.intersection([.command,.control,.function]).isEmpty,
                   let chars = e.charactersIgnoringModifiers, !chars.isEmpty,
                   !chars.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) ||
                       (0xF700...0xF8FF).contains($0.value) }) else { return }
-            editMark(draft.marks[index], index:index)
             // Replay the physical event into AppKit's text input context, including dead keys and IME.
-            (input?.currentEditor() as? NSTextView)?.keyDown(with:e)
+            noteEditor()?.keyDown(with:e)
         }
     }
     override func keyUp(with e:NSEvent) { if e.keyCode == 49 { boxKey = false } }
@@ -601,6 +707,7 @@ private final class BarState:ObservableObject {
 private struct FreezeBar:View {
     @ObservedObject var state:BarState
     @ObservedObject var prefs:Preferences
+    let history:HistoryList?
     let practice:Bool
     let capturesWindows:Bool
     let close:()->Void
@@ -619,6 +726,7 @@ private struct FreezeBar:View {
                 .help(L("选中编号后打字批注，⌫ 删除。Shift 单击重复上次信号。","Select a number and type to annotate. Press ⌫ to delete. Shift-click to repeat a ping. ")
                       + (practice ? L("练习中未选中编号时可按 C 或 D 比较外观。","In practice, deselect all marks and press C or D to compare styles.") : ""))
             Spacer(minLength:0)
+            if let history { CaptureTaskPicker(history:history) }
             Button(action:undo) { Image(systemName:"arrow.uturn.backward").frame(width:24,height:30) }
                 .help(L("撤销  ⌘Z","Undo  ⌘Z")).disabled(!state.canUndo)
             Button(action:move) { Image(systemName:"arrow.up.arrow.down").frame(width:24,height:30) }.help(L("移动工具栏  Tab","Move toolbar  Tab"))
@@ -638,4 +746,40 @@ private struct FreezeBar:View {
             .overlay(RoundedRectangle(cornerRadius:17).stroke(.white.opacity(0.18))).shadow(radius:4,y:2)
             .padding(6).environment(\.colorScheme,.dark)
     }
+}
+
+// Accept text delivered by dictation and input methods before a field is visible.
+// Once text arrives, AppKit's field editor owns the composition and selection.
+extension FreezeView: NSTextInputClient {
+    private var activeText: NSTextView? { input?.currentEditor() as? NSTextView }
+    private func containsText(_ value:Any)->Bool {
+        if let text=value as? NSAttributedString { return text.length>0 }
+        return (value as? String)?.isEmpty == false
+    }
+    func insertText(_ string:Any,replacementRange:NSRange) {
+        guard containsText(string) || activeText != nil else { return }
+        noteEditor()?.insertText(string,replacementRange:replacementRange)
+    }
+    func setMarkedText(_ string:Any,selectedRange:NSRange,replacementRange:NSRange) {
+        guard containsText(string) || activeText != nil else { return }
+        noteEditor()?.setMarkedText(string,selectedRange:selectedRange,replacementRange:replacementRange)
+    }
+    func unmarkText() { activeText?.unmarkText() }
+    func hasMarkedText()->Bool { activeText?.hasMarkedText() ?? false }
+    func markedRange()->NSRange { activeText?.markedRange() ?? NSRange(location:NSNotFound,length:0) }
+    func selectedRange()->NSRange {
+        if let activeText { return activeText.selectedRange() }
+        guard canReceiveNote,let i=preview?.index ?? draft.selection else { return NSRange(location:NSNotFound,length:0) }
+        return NSRange(location:draft.marks[i].note.utf16.count,length:0)
+    }
+    func validAttributesForMarkedText()->[NSAttributedString.Key] { activeText?.validAttributesForMarkedText() ?? [] }
+    func attributedSubstring(forProposedRange range:NSRange,actualRange:NSRangePointer?)->NSAttributedString? {
+        activeText?.attributedSubstring(forProposedRange:range,actualRange:actualRange)
+    }
+    func firstRect(forCharacterRange range:NSRange,actualRange:NSRangePointer?)->NSRect {
+        if let activeText { return activeText.firstRect(forCharacterRange:range,actualRange:actualRange) }
+        guard let window,let i=preview?.index ?? draft.selection else { return .zero }
+        return window.convertToScreen(convert(CGRect(origin:draft.marks[i].point,size:CGSize(width:1,height:18)),to:nil))
+    }
+    func characterIndex(for point:NSPoint)->Int { activeText?.characterIndex(for:point) ?? NSNotFound }
 }

@@ -15,9 +15,10 @@
 | In the library | Action |
 | --- | --- |
 | ⌘F / ⌘A / ⇧⌘A | Search / select filtered results / deselect |
-| ⌘click / ⇧click | Toggle one group / select a range |
-| ⌘C | Copy selected groups |
+| ⌘click / ⇧click | Toggle a mark or group / select a range |
+| ⌘C | Copy checked marks or the current selection if none are checked |
 | Space / ⌘O | Open the selected picture |
+| ← / → or Page Up / Page Down | Turn pages in the viewer outside the text editor |
 | ⌘Delete / ⌘Z | Request removal / undo |
 | ⌘, | Open settings |
 

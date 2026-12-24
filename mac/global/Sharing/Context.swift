@@ -116,9 +116,9 @@ struct TaskContext {
         frames=groups.count
         for (frame,group) in groups.enumerated() {
             for (number,mark) in group.marks.enumerated() {
-                blocks.append(ReferenceBlock(mark,id:blocks.count+1,frame:frame+1,number:number+1))
+                blocks.append(ReferenceBlock(mark,id:blocks.count+1,frame:frame+1,number:group.numbers?[number] ?? number+1))
                 if let fragment=mark.windowFragment {
-                    sources[blocks.count]=WindowSourceFile(folder:group.id,number:number+1,frame:fragment.frame)
+                    sources[blocks.count]=WindowSourceFile(folder:group.id,number:mark.snapshotNumber ?? group.numbers?[number] ?? (number+1),frame:fragment.frame)
                 }
             }
         }

@@ -71,6 +71,13 @@ func checkWindowSnapshots(_ root: URL) throws {
         precondition(context.parts(.regions,automatic:false)[0].singleWindow==nil && context.parts(.text,automatic:false).isEmpty)
         precondition(context.parts(.full,automatic:false)[0].singleWindow==nil)
     }
+    var prior=mark
+    prior.windowID="other"
+    let another=try archive.save([prior,mark,mark],image:frozen,windows:[2:shot.png])
+    let before=try archive.record(another,first:prior)
+    let after=try archive.saveEdits([before.marks[2]],to:before)
+    let parts=TaskContext([after],mode:.balanced).parts(.window,automatic:false)
+    precondition(parts.first?.numbers==[1] && parts.first?.singleWindow != nil)
     try check(true)
     try FileManager.default.removeItem(at:WindowSnapshot.file(in:folder,number:1))
     try check(false)

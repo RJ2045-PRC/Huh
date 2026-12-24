@@ -4,7 +4,9 @@
 
 **Saving** archives one original image of the entire captured display per group, with selected text, notes and positions. The folder is `~/Library/Application Support/Huh Global/`. Open it from privacy settings. Text recognition runs locally.
 
-Source recording is on locally by default. Turn it off under **Settings → Privacy** to stop collecting new sources. Optional Accessibility access lets Huh? read document and page addresses and some control details from a matching window. Without it, app names, window titles and screenshots may still be available. Web links omit the query and fragment. The remaining path can contain personal information.
+Viewer edits are saved in `edits.json` in the record folder. Original marks in `mark.json` and `others.json`, screenshots and previous exports may retain edited or deleted content. Older versions show the original marks. New points use the saved image only. Task names and membership stay in local preferences. Task names are excluded from copies. Move the record to Trash to remove the entire group.
+
+Source recording is on locally by default. Turn it off under **Settings → Privacy** to stop collecting new sources. Optional Accessibility access lets Huh? read document and page addresses and some control details from a matching window. When source recording and Accessibility are enabled, pointing in a freeze can query control bounds in the matching window without reading control values. The viewer uses only the saved image. Without Accessibility, app names, window titles and screenshots may still be available. Web links omit the query and fragment. The remaining path can contain personal information.
 
 [Source and OCR sharing](04-ai.md) control extra text in both copy modes. Turning them off does not redact screenshots or remove paths you typed into notes.
 

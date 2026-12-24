@@ -42,6 +42,27 @@ func checkFreezeInteractions() {
         precondition(window.performKeyEquivalent(with:key(6,"z",.command)))
     }
     let a = CGPoint(x:180,y:280), b = CGPoint(x:440,y:280)
+    view.setupBar()
+    for y in [646,68] {
+        for x in [90,320,810] {
+            let p=CGPoint(x:x,y:y)
+            gesture(p,p)
+            gesture(p,a,.shift)
+            precondition(view.picked==nil && view.draft.marks.isEmpty)
+        }
+        view.keyDown(with:key(48,"\t"))
+    }
+    gesture(a,a)
+    precondition(view.draft.selection==0 && view.draft.marks.count==1 && !view.locked && window.firstResponder === view)
+    view.insertText("")
+    precondition(!view.locked)
+    view.insertText(NSAttributedString(string:"语音转写"),replacementRange:NSRange(location:NSNotFound,length:0))
+    let speech=window.firstResponder as! NSTextView
+    precondition(speech.string=="语音转写")
+    speech.doCommand(by:#selector(NSResponder.insertNewline(_:)))
+    precondition(view.draft.marks.first?.note=="语音转写")
+    undo()
+    undo()
     gesture(a,a,.shift)
     gesture(b,b,.shift)
     gesture(a,a,.shift)
@@ -54,7 +75,7 @@ func checkFreezeInteractions() {
     editor.setMarkedText("ni",selectedRange:NSRange(location:2,length:0),
                          replacementRange:NSRange(location:1,length:0))
     precondition(editor.hasMarkedText())
-    let inputField = view.subviews.compactMap { $0 as? NSVisualEffectView }.last!.subviews
+    let inputField = view.subviews.compactMap { $0 as? MarkCard }.last!.subviews
         .compactMap { $0 as? NSTextField }.first { $0.currentEditor() === editor }!
     precondition(!view.control(inputField,textView:editor,doCommandBy:#selector(NSResponder.insertNewline(_:))))
     editor.insertText("你",replacementRange:editor.markedRange())
@@ -63,6 +84,26 @@ func checkFreezeInteractions() {
     let firstBadge = CGPoint(x:a.x,y:a.y-30), secondBadge = CGPoint(x:b.x,y:b.y-30)
     gesture(secondBadge,secondBadge)
     precondition(view.draft.selection == 1 && view.picked == nil)
+    view.mouseMoved(with:mouse(.mouseMoved,firstBadge))
+    let actionsByMark=view.subviews.flatMap(\.subviews).compactMap { $0 as? NSButton }
+    precondition(actionsByMark.contains { $0.title=="编辑" && $0.isEnabled })
+    precondition(actionsByMark.contains { $0.title=="删除" && $0.isEnabled })
+    actionsByMark.first { $0.title=="编辑" }!.performClick(nil)
+    precondition((window.firstResponder as? NSTextView)?.string=="c你")
+    func localButton(_ name:String)->NSButton {
+        view.subviews.flatMap(\.subviews).compactMap { $0 as? NSButton }.first { $0.title==name }!
+    }
+    localButton("取消").performClick(nil)
+    gesture(firstBadge,firstBadge)
+    localButton("删除").performClick(nil)
+    precondition(view.draft.marks.map(\.point)==[b])
+    undo()
+    precondition(view.draft.marks.map(\.point)==[a,b])
+    gesture(secondBadge,secondBadge)
+    view.mouseMoved(with:mouse(.mouseMoved,firstBadge))
+    view.keyDown(with:key(51,"\u{7f}"))
+    precondition(view.draft.marks.map(\.point)==[b],"Delete must target the visible card")
+    undo()
     gesture(firstBadge,firstBadge,clicks:2)
     let existing = window.firstResponder as! NSTextView
     precondition(existing.selectedRange() == NSRange(location:2,length:0))
@@ -92,7 +133,7 @@ func checkFreezeInteractions() {
     view.applyRecognition([],history:[archived],fingerprint:"synthetic")
     gesture(firstBadge,firstBadge)
     precondition(view.picked != nil && view.draft.selection == nil)
-    let historyBox = view.subviews.compactMap { $0 as? NSVisualEffectView }.last!
+    let historyBox = view.subviews.compactMap { $0 as? MarkCard }.last!
     let historyInput = historyBox.subviews.compactMap { $0 as? NSTextField }.first { $0.isSelectable }!
     precondition(!historyInput.isEditable)
     view.dismiss()
@@ -103,6 +144,10 @@ func checkFreezeInteractions() {
     view.onClose = { closed = true }
     view.keyDown(with:key(53,"\u{1b}"))
     precondition(view.draft.selection == nil && !closed)
+    view.mouseMoved(with:mouse(.mouseMoved,secondBadge))
+    precondition(view.subviews.contains { $0 is MarkCard })
+    view.keyDown(with:key(53,"\u{1b}"))
+    precondition(!closed && !view.subviews.contains { $0 is MarkCard })
     view.keyDown(with:key(53,"\u{1b}"))
     precondition(closed)
     let card = Target(rect:CGRect(x:70,y:65,width:260,height:140),text:"退款率 3.8% 较上期",kind:"文字块")
@@ -127,8 +172,8 @@ func checkFreezeInteractions() {
     view.dismiss()
     view.keyDown(with:key(49," "))
     gesture(a,CGPoint(x:b.x,y:b.y+30))
-    precondition(view.picked?.target.kind == "区域")
-    view.dismiss()
+    precondition(view.draft.marks.last?.selected.kind == "区域" && !view.locked)
+    undo()
     precondition(window.performKeyEquivalent(with:key(36,"\r")))
     precondition(actions==[.copy])
     view.failed("模拟复制失败")

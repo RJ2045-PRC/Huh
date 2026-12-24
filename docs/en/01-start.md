@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [All guides](../../README.md#guides) · [简体中文](../zh-CN/01-start.md)
 
-## Install v0.1.1
+## Install v0.2.0
 
 **Apple silicon · macOS 15.2 or later.** This preview uses a local signature. It has no Apple Developer ID signature or Apple notarization.
 
@@ -18,8 +18,8 @@ If Homebrew finds an existing Huh.app, you can keep using that copy. To switch, 
 
 ### DMG or ZIP
 
-1. Download the [DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/Huh-0.1.1-macOS-arm64.dmg) or [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/Huh-0.1.1-macOS-arm64.zip) from the [release page](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.1). Both contain the same app. You can also [build from source](11-development.md).
-2. In Terminal, type `shasum -a 256` followed by a space, drag the downloaded file into the window and press Return. Compare the result with the matching filename in [SHA256SUMS](https://github.com/RJ2045-PRC/Huh/releases/download/v0.1.1/SHA256SUMS). Stop if the values differ.
+1. Download the [DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.dmg) or [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.zip) from the [release page](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.0). Both contain the same app. You can also [build from source](11-development.md).
+2. In Terminal, type `shasum -a 256` followed by a space, drag the downloaded file into the window and press Return. Compare the result with the matching filename in [SHA256SUMS](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/SHA256SUMS). Stop if the values differ.
 3. Open the DMG or expand the ZIP. Drag **Huh.app** into **Applications**.
 
 ### First launch

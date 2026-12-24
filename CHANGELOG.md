@@ -1,5 +1,17 @@
 # Huh? for macOS
 
+## 0.2.0 · [Faster first Ping and tasks / 首次 Ping 提速与任务管理](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.0) · 2026-12-25
+
+- The wheel responds while the first sound loads. Rapid direction changes skip queued sounds for directions you have already passed.
+- Collect marks by task and copy selected marks across screenshots. Edit marks directly in the full-size viewer.
+- Freeze uses control boundaries and image edges to help select complete controls.
+
+---
+
+- 首次打 Ping 时，轮盘不再等待音效加载。快速划过多个方向时，跳过排队中已过期的方向提示音。
+- 按任务收集标注，跨截图选择并复制。在独立大图中可以直接增删、编辑标注。
+- 定格时结合控件边界和画面边缘，帮助选中完整控件。
+
 ## 0.1.1 · [Original sources / 原始来源](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.1.1) · 2026-12-16
 
 - Huh? now records available file paths, page URLs and control details locally when you mark a window. Turn off recording in Settings → Privacy. New presets keep source sharing off.

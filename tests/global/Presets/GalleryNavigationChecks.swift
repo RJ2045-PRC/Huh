@@ -4,9 +4,9 @@ import SwiftUI
 extension LibraryWindowDriver {
     func checkGallery(navigation: HistoryList, archive: Archive, profile: WheelProfile, manifestURL: URL, league: SignalStyle) throws {
         try renderPage("Home")
-        click(252)
+        click(222)
         precondition(navigation.filter == .favorites)
-        click(347)
+        click(530)
         try renderPage("Gallery")
         precondition(prefs.pane == .presets)
         prefs.audio=false
@@ -196,7 +196,7 @@ extension LibraryWindowDriver {
         click(543,x:588,in:editorSheet)
         settle()
         precondition(prefs.editingSignal=="alert")
-        click(390)
+        click(566)
         try renderPage("Intents")
         precondition(prefs.pane == .intents && prefs.editingSignal=="alert")
         checkPageTitle()
@@ -204,7 +204,7 @@ extension LibraryWindowDriver {
         click(238,x:900)
         precondition(prefs.profile.intent("alert").role == .target && prefs.profile.intent("ask").templateID==nil)
         precondition(abs(firstEdge(840..<910,y:238)-bindLeft)<=1,"Binding changed the button width")
-        click(462)
+        click(638)
         precondition(prefs.pane == .sound)
         checkPageTitle()
         try renderPage("Appearance")
@@ -213,7 +213,7 @@ extension LibraryWindowDriver {
         prefs.wheelStyle = .native
         precondition(prefs.editingSignal=="?")
         settle()
-        click(354)
+        click(530)
         try renderPage("轮盘预设")
         if ProcessInfo.processInfo.environment["HUH_TEST_PREVIEWS"] != nil {
             window.appearance=NSAppearance(named:.aqua)
@@ -222,11 +222,11 @@ extension LibraryWindowDriver {
             window.appearance=nil
             settle()
         }
-        click(426)
+        click(602)
         precondition(prefs.pane == .packs)
         checkPageTitle()
         print("Personalization: aligned page titles and stable intent binding button OK")
-        click(354)
+        click(530)
         precondition(prefs.pane == .presets)
         prefs.wheelStyle=prefs.packs["study"]!.style
         precondition(prefs.editingSignal=="alert")

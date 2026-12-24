@@ -29,6 +29,97 @@ extension PracticeRecords {
         ui.key(36,"\r")
         ui.settle()
         precondition(!(window.firstResponder is NSTextView))
+        navigation.taskForm=TaskForm(records:[batchDir])
+        ui.settle(); ui.settle()
+        guard let sheet=window.attachedSheet,let editor=sheet.firstResponder as? NSTextView else {
+            preconditionFailure("Task name field did not receive focus")
+        }
+        editor.insertText("交互复核",replacementRange:editor.selectedRange())
+        ui.settle()
+        try ui.renderPage("TaskEditor",sheet)
+        let bounds=sheet.contentView!.bounds
+        ui.click(bounds.height-32,x:bounds.width-48,in:sheet,nativeTracking:true)
+        ui.settle()
+        guard let task=navigation.activeTask else { preconditionFailure("Task creation failed") }
+        precondition(task.name=="交互复核" && navigation.visible(bridge).map(\.id)==[batchDir] && window.attachedSheet==nil)
+        try ui.renderPage("TaskLibrary")
+        func findCard(_ view:NSView)->MarkCard? {
+            if let card=view as? MarkCard { return card }
+            return view.subviews.lazy.compactMap(findCard).first
+        }
+        try MainActor.assumeIsolated {
+            for size in [CGSize(width:865,height:590), CGSize(width:1120,height:740)] {
+                window.setContentSize(size)
+                ui.settle()
+                precondition(findCard(window.contentView!)==nil && window.pictureWindow==nil)
+                let point=CGPoint(x:size.width-200,y:size.height/2)
+                let hit=window.contentView!.hitTest(point)
+                ui.click(size.height/2,x:size.width-200)
+                guard let viewer=window.pictureWindow,let reader=viewer.reader else { preconditionFailure("Screenshot click did not open reader \(size), hit \(String(describing:hit))") }
+                precondition(reader.task==task.id && reader.pages.count==1 && findCard(viewer.contentView!)==nil)
+                if size.width==1120 {
+                    try ui.renderPage("Reader",viewer)
+                    let width=viewer.frame.width
+                    viewer.toggleSidebar()
+                    ui.settle()
+                    precondition(abs(viewer.frame.width-width)<1)
+                    reader.browse(nil)
+                    ui.settle()
+                    try ui.renderPage("ReaderSidebar",viewer)
+                    let id=reader.current
+                    let step=reader.position==0 ? 1 : -1
+                    reader.step(step)
+                    precondition(reader.current != id && viewer.recordID==reader.current)
+                    reader.reverse()
+                    reader.step(step)
+                    precondition(reader.current==id && navigation.activeTask?.id==task.id)
+                }
+                viewer.close()
+                ui.settle()
+            }
+        }
+        print("Checked clean previews at both sizes, click, page, reverse, and independent reader scope")
+        let frame=navigation.groups.first { $0.id==batchDir }!
+        navigation.clearChecked()
+        navigation.saveTask(TaskForm(),name:"另一个任务")
+        let other=navigation.activeTask!
+        let invalid=MarkTransfer(session:UUID(),keys:[frame.key(1)])
+        precondition(!navigation.accept([invalid],into:other.id))
+        navigation.openTask(task.id)
+        ui.settle()
+        window.showRecordPicture(frame)
+        MainActor.assumeIsolated {
+            let book=window.pictureWindow!.reader!
+            precondition(book.move([MarkTransfer(session:navigation.dragSession,keys:[frame.key(1)])],into:other))
+            precondition(book.indices(frame)==[0])
+            book.browse(other.id)
+            precondition(book.indices(frame)==[1])
+        }
+        window.pictureWindow!.close()
+        navigation.openTask(task.id)
+        precondition(navigation.indices(frame)==[0] && navigation.destination==other.id)
+        navigation.toggle([frame.key(0)])
+        navigation.openTask(other.id)
+        precondition(navigation.indices(frame)==[1])
+        navigation.toggle([frame.key(1)])
+        precondition(navigation.batch(navigation.visible(bridge)).first?.marks.count==2)
+        navigation.toggle([frame.key(0)])
+        let subset=navigation.batch(navigation.visible(bridge))
+        precondition(subset.count==1 && subset[0].numbers==[2])
+        var item=Outgoing(groups:subset,limit:.regions,context:TaskContext(subset,mode:.balanced))
+        item.override = .regions
+        let files=try item.exportImages()
+        precondition(files.count==1 && item.text.contains(files[0].path) && item.illustrated[0].part.numbers==[2])
+        let again=HistoryList(store:defaults)
+        precondition(again.owner(frame,0)==task.id && again.owner(frame,1)==other.id && again.destination==other.id)
+        navigation.clearChecked()
+        navigation.deleteTask(other)
+        navigation.deleteTask(task)
+        print("Checked split frame across tasks, persisted ownership, exported #2 and verified the copied path")
+        navigation.query="为什么"
+        navigation.selection=batchDir
+        ui.settle()
+        print("Task sheet: keyboard focus, save, task filter and non-destructive removal OK")
         try ui.checkGallery(navigation: navigation, archive: archive, profile: profile, manifestURL: manifestURL, league: league)
         try ui.checkSettingsAndHistory(navigation: navigation, defaults: defaults, batchDir: batchDir, controller: controller, bridge: bridge)
         try ui.checkReview(mark: mark, batch: draft.batch, folder: folder, batchDir: batchDir, bridge: bridge)
