@@ -68,6 +68,18 @@ func checkFreezeInteractions() {
     gesture(a,a,.shift)
     precondition(view.draft.selection == 0 && view.draft.marks.map(\.count) == [2,1])
     precondition(view.picked == nil && window.firstResponder === view)
+    view.mouseMoved(with:mouse(.mouseMoved,CGPoint(x:a.x+1,y:a.y)))
+    precondition(!view.subviews.contains { $0 is MarkCard },"Post-Ping movement reopened the card")
+    view.mouseMoved(with:mouse(.mouseMoved,CGPoint(x:300,y:220)))
+    view.mouseMoved(with:mouse(.mouseMoved,a))
+    precondition(view.subviews.contains { $0 is MarkCard },"Re-entering a Ping should preview it")
+    checkNoteInput(view,window:window) { text in
+        (window.firstResponder as! NSTextView).doCommand(by:#selector(NSResponder.insertNewline(_:)))
+        precondition(view.draft.marks.map(\.note)==[text,""])
+        undo()
+    }
+    view.mouseMoved(with:mouse(.mouseMoved,b))
+    precondition(view.subviews.contains { $0 is MarkCard })
     view.keyDown(with:key(8,"c"))
     let editor = window.firstResponder as! NSTextView
     precondition(editor.string == "c")

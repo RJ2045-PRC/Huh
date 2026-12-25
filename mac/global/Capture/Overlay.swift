@@ -5,6 +5,13 @@ import SwiftUI
 class EditingWindow: NSWindow {
     // The menu-bar-only mode also needs the standard window and editing shortcuts.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if let view=firstResponder as? NoteCanvas,
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           event.charactersIgnoringModifiers?.lowercased()=="v",
+           view.canReceiveNote, let text=NSPasteboard.general.string(forType:.string), !text.isEmpty {
+            view.insertText(text)
+            return true
+        }
         if styleMask.contains(.closable), attachedSheet == nil,
            event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            event.charactersIgnoringModifiers?.lowercased() == "w" {
@@ -40,13 +47,6 @@ final class FreezeWindow: EditingWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if !(firstResponder is NSTextView), event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
            event.keyCode == 6, let view = contentView as? FreezeView { view.undoLast(); return true }
-        if let view=firstResponder as? FreezeView,
-           event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-           event.charactersIgnoringModifiers?.lowercased()=="v",
-           view.canReceiveNote, let text=NSPasteboard.general.string(forType:.string), !text.isEmpty {
-            view.insertText(text)
-            return true
-        }
         if !(firstResponder is NSTextView),let view=contentView as? FreezeView,
            view.handleShortcut(event) { return true }
         return super.performKeyEquivalent(with:event)
@@ -92,7 +92,7 @@ struct Pick {
 
 }
 
-final class FreezeView: NSView, NSTextFieldDelegate {
+final class FreezeView: NoteCanvas, NSTextFieldDelegate {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override var isOpaque: Bool { true }
@@ -320,11 +320,13 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         let point=convert(e.locationInWindow,from:nil)
         if preview?.containsApproach(point)==true { return }
         updateHover(point)
-        if let b=hitBadge(at:point),!b.saved {
+        let badge=hitBadge(at:point)
+        needsDisplay=true
+        guard allowsPreview(at:point,index:badge?.saved == false ? badge?.index : nil) else { return }
+        if let b=badge,!b.saved {
             showPreview(b.index)
             preview?.approach(from:point)
         } else if preview?.index != draft.selection { hidePreview() }
-        needsDisplay = true
     }
     override func scrollWheel(with e:NSEvent) {
         guard picked == nil, abs(e.scrollingDeltaY)>0, e.timestamp-lastScroll>0.13 else { return }
@@ -377,7 +379,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         if let target = selected() { outline(target.rect,blue,2,fill:true) }
         drawMarks()
         if let errorText { pill(errorText,at:CGPoint(x:bounds.midX,y:bounds.midY),color:red) }
-        if preview==nil,let badge = hitBadge(at:cursor) {
+        if !suppressingPreview,preview==nil,let badge = hitBadge(at:cursor) {
             let item = badge.mark
             let instruction = item.intent?.displayInstruction ?? ""
             let note = item.note.isEmpty ? (instruction.isEmpty ? item.selected.displayText : instruction) : item.note
@@ -458,6 +460,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
     }
     @objc func undoLast() {
         guard !saving, picked == nil else { return }
+        resumePreviews()
         draft.undo(); errorText=nil; refresh()
     }
     private func showWheel(_ pick:Pick,sizing:WheelSizing) {
@@ -476,6 +479,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         let point = convert(e.locationInWindow,from:nil)
         // Unhandled clicks in the hosting view can bubble up to the canvas.
         guard toolbar.isHidden || !toolbar.frame.contains(point) else { return }
+        resumePreviews()
         window?.makeFirstResponder(self)
         updateHover(point)
         errorText=nil
@@ -530,6 +534,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
             if !pick.signal.isEmpty {
                 onWindowTarget(pick.point)
                 draft.add(mark(pick)); onSignal(pick.signal)
+                suppressPreview(after:draft.selection,at:convert(e.locationInWindow,from:nil))
                 pulse(pick)
             }
             resetSelection()
@@ -557,6 +562,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
     override func rightMouseUp(with e:NSEvent) { mouseUp(with:e) }
 
     private func editMark(_ mark:Mark, index:Int?) {
+        resumePreviews()
         editIndex = index
         readingHistory = index == nil
         let pick = Pick(target:mark.selected, context:mark.context, point:mark.point, signal:mark.signal)
@@ -652,19 +658,17 @@ final class FreezeView: NSView, NSTextFieldDelegate {
         if picked != nil { resetSelection() } else { onClose() }
     }
     func cancelLayer() {
-        if !saving, picked == nil, preview != nil || draft.selection != nil { draft.select(nil); refresh() }
+        if !saving, picked == nil, preview != nil || draft.selection != nil { draft.select(nil); resumePreviews(); refresh() }
         else { dismiss() }
     }
-    fileprivate var canReceiveNote:Bool { !locked && draft.selection != nil }
-    private func noteEditor() -> NSTextView? {
-        if canReceiveNote, let index=preview?.index ?? draft.selection {
-            draft.select(index)
-            editMark(draft.marks[index],index:index)
-        }
-        return input?.currentEditor() as? NSTextView
+    override var noteTarget:(text:String,point:CGPoint)? {
+        guard !locked,let i=draft.selection else { return nil }
+        let mark=draft.marks[i]
+        return (mark.note,mark.point)
     }
-    override func insertText(_ string:Any) {
-        insertText(string,replacementRange:NSRange(location:NSNotFound,length:0))
+    override var activeText:NSTextView? { input?.currentEditor() as? NSTextView }
+    override func beginNote() {
+        if let index=draft.selection { editMark(draft.marks[index],index:index) }
     }
     override func keyDown(with e:NSEvent) {
         guard !e.isARepeat,!handleShortcut(e) else { return }
@@ -686,13 +690,7 @@ final class FreezeView: NSView, NSTextFieldDelegate {
                 deleteMark(index)
             }
         default:
-            guard canReceiveNote,
-                  e.modifierFlags.intersection([.command,.control,.function]).isEmpty,
-                  let chars = e.charactersIgnoringModifiers, !chars.isEmpty,
-                  !chars.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) ||
-                      (0xF700...0xF8FF).contains($0.value) }) else { return }
-            // Replay the physical event into AppKit's text input context, including dead keys and IME.
-            noteEditor()?.keyDown(with:e)
+            handleNoteKey(e)
         }
     }
     override func keyUp(with e:NSEvent) { if e.keyCode == 49 { boxKey = false } }
@@ -746,40 +744,4 @@ private struct FreezeBar:View {
             .overlay(RoundedRectangle(cornerRadius:17).stroke(.white.opacity(0.18))).shadow(radius:4,y:2)
             .padding(6).environment(\.colorScheme,.dark)
     }
-}
-
-// Accept text delivered by dictation and input methods before a field is visible.
-// Once text arrives, AppKit's field editor owns the composition and selection.
-extension FreezeView: NSTextInputClient {
-    private var activeText: NSTextView? { input?.currentEditor() as? NSTextView }
-    private func containsText(_ value:Any)->Bool {
-        if let text=value as? NSAttributedString { return text.length>0 }
-        return (value as? String)?.isEmpty == false
-    }
-    func insertText(_ string:Any,replacementRange:NSRange) {
-        guard containsText(string) || activeText != nil else { return }
-        noteEditor()?.insertText(string,replacementRange:replacementRange)
-    }
-    func setMarkedText(_ string:Any,selectedRange:NSRange,replacementRange:NSRange) {
-        guard containsText(string) || activeText != nil else { return }
-        noteEditor()?.setMarkedText(string,selectedRange:selectedRange,replacementRange:replacementRange)
-    }
-    func unmarkText() { activeText?.unmarkText() }
-    func hasMarkedText()->Bool { activeText?.hasMarkedText() ?? false }
-    func markedRange()->NSRange { activeText?.markedRange() ?? NSRange(location:NSNotFound,length:0) }
-    func selectedRange()->NSRange {
-        if let activeText { return activeText.selectedRange() }
-        guard canReceiveNote,let i=preview?.index ?? draft.selection else { return NSRange(location:NSNotFound,length:0) }
-        return NSRange(location:draft.marks[i].note.utf16.count,length:0)
-    }
-    func validAttributesForMarkedText()->[NSAttributedString.Key] { activeText?.validAttributesForMarkedText() ?? [] }
-    func attributedSubstring(forProposedRange range:NSRange,actualRange:NSRangePointer?)->NSAttributedString? {
-        activeText?.attributedSubstring(forProposedRange:range,actualRange:actualRange)
-    }
-    func firstRect(forCharacterRange range:NSRange,actualRange:NSRangePointer?)->NSRect {
-        if let activeText { return activeText.firstRect(forCharacterRange:range,actualRange:actualRange) }
-        guard let window,let i=preview?.index ?? draft.selection else { return .zero }
-        return window.convertToScreen(convert(CGRect(origin:draft.marks[i].point,size:CGSize(width:1,height:18)),to:nil))
-    }
-    func characterIndex(for point:NSPoint)->Int { activeText?.characterIndex(for:point) ?? NSNotFound }
 }

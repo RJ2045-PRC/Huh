@@ -3,7 +3,7 @@
 <p align="center"><strong>Point. Ping. Ask.</strong><br>
 Point to something in a Mac app, add a note, and share both the note and its context with a colleague or an AI.</p>
 <p align="center">
-English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/media/en/huh-demo.mp4?raw=true">Watch the demo · 76 s</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.0">Download v0.2.0</a>
+English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/media/en/huh-demo.mp4?raw=true">Watch the demo · 76 s</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.1">Download v0.2.1</a>
 </p>
 
 **Install with Homebrew** · Apple silicon · macOS 15.2+ · Unnotarized preview
@@ -12,7 +12,7 @@ English · <a href="README.zh-CN.md">简体中文</a>　 ·　<a href="docs/medi
 brew install --cask RJ2045-PRC/tap/huh
 ```
 
-[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [Download DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.zip) · [Checksums](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/SHA256SUMS) · [Installation guide](docs/en/01-start.md)
+[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [Download DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.1/Huh-0.2.1-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.1/Huh-0.2.1-macOS-arm64.zip) · [Checksums](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.1/SHA256SUMS) · [Installation guide](docs/en/01-start.md)
 
 [![Freeze a dashboard, mark the refund rate and review the grouped request](docs/media/en/hero.gif)](docs/media/en/huh-demo.mp4?raw=true)
 

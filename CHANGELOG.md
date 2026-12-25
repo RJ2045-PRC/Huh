@@ -1,5 +1,15 @@
 # Huh? for macOS
 
+## 0.2.1 · [Notes after a Ping / Ping 后按需批注](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.1) · 2026-12-25
+
+- In a freeze or the full-size viewer, a Ping selects the mark. Slight pointer movement on release keeps the card closed. Click the marker or move away and back to preview it.
+- Type, start composing with an input method, paste or dictate to open the note field. The first character goes to the selected mark even while you preview a different one.
+
+---
+
+- 实时定格和历史大图中，打 Ping 后只选中标注，松手时轻微移动不会弹出卡片。单击编号或移出再移入可查看批注。
+- 键入、输入法组词、粘贴或收到听写文字时才展开输入框。保留首字，悬停预览其他标注时仍写入选中的标注。
+
 ## 0.2.0 · [Faster first Ping and tasks / 首次 Ping 提速与任务管理](https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.0) · 2026-12-25
 
 - The wheel responds while the first sound loads. Rapid direction changes skip queued sounds for directions you have already passed.

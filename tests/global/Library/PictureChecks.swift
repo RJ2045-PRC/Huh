@@ -232,6 +232,20 @@ func checkRecordPictures() throws {
     inWindow.y+=70
     mouse(.leftMouseDragged,count:1); mouse(.leftMouseUp,count:1)
     precondition(viewer.group.marks.count==3 && viewer.group.marks[2].signal != "标注")
+    precondition(viewer.firstResponder === canvas && !canvas.subviews.contains { $0 is MarkCard })
+    let release=inWindow
+    inWindow=canvas.convert(blank,to:nil)
+    mouse(.mouseMoved,count:0)
+    precondition(!canvas.subviews.contains { $0 is MarkCard },"New Ping reopened its card")
+    inWindow=badgeOrigin
+    mouse(.mouseMoved,count:0)
+    precondition(canvas.subviews.contains { ($0 as? MarkCard)?.index==1 })
+    checkNoteInput(canvas,window:viewer) { text in
+        key(36,"\r")
+        precondition(viewer.group.marks.map(\.note)==["第一条","第二条",text])
+        key(6,"z",.command)
+    }
+    inWindow=release
     key(6,"z",.command)
     key(49," ")
     mouse(.leftMouseDown,count:1)

@@ -4,7 +4,7 @@
 
 Press the capture shortcut once. The displayed frame stays still while the underlying app continues running. Point at a control or a field. Huh? combines visible edges, text and available control bounds. Hold Space and drag a rectangle. Click to mark a spot. After a click, selection or Ping, type, paste or dictate text to open the note field. Drag to choose a signal and return to the centre to cancel.
 
-After a Ping, type to add a note or move straight to the next location. Shift-click repeats the previous signal. Click a marker to select it, double-click to edit it, or delete it and undo. A repeated signal can share a marker with a count.
+In a freeze or the full-size viewer, a Ping selects the mark. Small pointer movements after release keep the card closed. The note field opens when you type, start composing text, paste or receive dictation. Hovering over another mark previews it while typing still edits the selected mark. Click the new marker or move away and back to preview it. Shift-click repeats the previous signal. Click a marker to select it, double-click to edit it, or delete it and undo. A repeated signal can share a marker with a count.
 
 ![A wheel over the practice screen](../media/en/02-ping.png)
 

@@ -3,7 +3,7 @@
 <p align="center"><strong>指到哪里，问到哪里。</strong><br>
 在 Mac 的不同应用里，指着屏幕上的内容表达想法，把标注和必要的上下文一起分享给他人或 AI。</p>
 <p align="center">
-<a href="README.md">English</a> · 简体中文　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.0">下载 v0.2.0</a>
+<a href="README.md">English</a> · 简体中文　 ·　<a href="docs/media/zh-CN/huh-demo.mp4?raw=true">观看演示 · 76 秒</a>　 ·　<a href="https://github.com/RJ2045-PRC/Huh/releases/tag/v0.2.1">下载 v0.2.1</a>
 </p>
 
 **使用 Homebrew 安装** · Apple 芯片 · macOS 15.2+ · 未公证试玩版
@@ -12,7 +12,7 @@
 brew install --cask RJ2045-PRC/tap/huh
 ```
 
-[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [下载 DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/Huh-0.2.0-macOS-arm64.zip) · [校验值](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.0/SHA256SUMS) · [安装指南](docs/zh-CN/01-start.md)
+[Homebrew Tap](https://github.com/RJ2045-PRC/homebrew-tap) · [下载 DMG](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.1/Huh-0.2.1-macOS-arm64.dmg) · [ZIP](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.1/Huh-0.2.1-macOS-arm64.zip) · [校验值](https://github.com/RJ2045-PRC/Huh/releases/download/v0.2.1/SHA256SUMS) · [安装指南](docs/zh-CN/01-start.md)
 
 [![定格仪表盘，标出退款率，预览整组请求](docs/media/zh-CN/hero.gif)](docs/media/zh-CN/huh-demo.mp4?raw=true)
 

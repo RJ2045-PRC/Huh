@@ -242,6 +242,7 @@ private final class RecordMarkLayer:NSView {
         needsDisplay=true
     }
     let screen:CGSize
+    var selectedMark:Mark? { marks.indices.contains(selected) ? marks[selected].mark : nil }
     var selected=0 { didSet { if selected != oldValue { needsDisplay=true } } }
     var artwork=CGRect.zero { didSet { if artwork != oldValue { needsDisplay=true } } }
     override var isFlipped:Bool { true }
@@ -310,7 +311,7 @@ private final class RecordMarkLayer:NSView {
 
 }
 
-private final class RecordPictureCanvas:NSView {
+private final class RecordPictureCanvas:NoteCanvas {
     private let zoomable:Bool
     private let marks:RecordMarkLayer
     private let photo=CALayer()
@@ -339,6 +340,12 @@ private final class RecordPictureCanvas:NSView {
         get { marks.allowed }
         set { marks.allowed=newValue }
     }
+    override var noteTarget:(text:String,point:CGPoint)? {
+        guard zoomable,image != nil,!editing,clickStart==nil,let mark=marks.selectedMark else { return nil }
+        return (mark.note,marks.project(mark.point))
+    }
+    override var activeText:NSTextView? { editing ? card?.field.currentEditor() as? NSTextView : nil }
+    override func beginNote() { onEdit?(selected) }
     var editing=false
     private(set) var card:MarkCard?
     private var anchor=CGPoint.zero
@@ -401,6 +408,7 @@ private final class RecordPictureCanvas:NSView {
         let point=convert(event.locationInWindow,from:nil)
         if card?.containsApproach(point)==true { return }
         let index=marks.index(at:point,includeTarget:true)
+        guard allowsPreview(at:point,index:index) else { return }
         setHover(index)
         if index != nil { card?.approach(from:point) }
         let candidate=index==nil ? target(at:point) : nil
@@ -513,6 +521,7 @@ private final class RecordPictureCanvas:NSView {
     }
     override func mouseDown(with event:NSEvent) {
         guard onFinishTyping?() != false else { return }
+        resumePreviews()
         hideCard()
         cancelGesture()
         let point=convert(event.locationInWindow,from:nil)
@@ -570,14 +579,19 @@ private final class RecordPictureCanvas:NSView {
             return
         }
         guard var pick else { return }
+        func ping(_ target:Pick) {
+            lastSignal=target.signal
+            onAdd?(target)
+            if selected>=0 { suppressPreview(after:selected,at:point) }
+        }
         if lastDrag != nil {
             mouseDragged(with:event)
             if let current=self.pick,wheel != nil,!current.signal.isEmpty {
-                lastSignal=current.signal; onAdd?(current)
+                ping(current)
             } else if boxing,let current=self.pick,current.target.text=="手动框选" { onAdd?(current) }
         } else if event.modifierFlags.contains(.shift),let prefs,prefs.wheelActive,
                   let signal=lastSignal ?? prefs.profile.firstSignal {
-            pick.signal=signal; onAdd?(pick)
+            pick.signal=signal; ping(pick)
         } else if let index=marks.index(at:point,includeTarget:true) {
             onSelect?(index)
             if event.clickCount>=2 { onEdit?(index) }
@@ -733,13 +747,7 @@ final class RecordPictureWindow:EditingWindow {
             case 36,76:
                 editor.editSelected(); return
             default:
-                if editor.draft.selection != nil,!event.modifierFlags.contains(.function),
-                   let chars=event.charactersIgnoringModifiers,!chars.isEmpty,
-                   !chars.unicodeScalars.contains(where:{ CharacterSet.controlCharacters.contains($0) }) {
-                    editor.editSelected()
-                    (editor.field.currentEditor() as? NSTextView)?.keyDown(with:event)
-                    return
-                }
+                if canvas.handleNoteKey(event) { return }
             }
         }
         super.sendEvent(event)
@@ -828,7 +836,7 @@ final class RecordPictureWindow:EditingWindow {
             display(i)
             updateButtons()
         }
-        canvas.onEdit={ [weak self] _ in self?.editSelected() }
+        canvas.onEdit={ [weak self] index in self?.editMark(index) }
         canvas.onAdd={ [weak self] in self?.add($0) }
         canvas.onFinishTyping={ [weak self] in self?.finishTyping() ?? true }
         field.delegate=self
@@ -915,6 +923,7 @@ final class RecordPictureWindow:EditingWindow {
         note.toolTip=note.stringValue
     }
     private func select(_ index:Int?) {
+        canvas.resumePreviews()
         draft.select(index)
         canvas.selected=draft.selection ?? -1
         canvas.reveal(draft.selection)
@@ -996,7 +1005,10 @@ final class RecordPictureWindow:EditingWindow {
         canvas.show(card,for:mark)
     }
     @objc fileprivate func editSelected() {
-        guard canvas.image != nil,!canvas.editing,let i=canvas.card?.index ?? draft.selection else { return }
+        if let i=canvas.card?.index ?? draft.selection { editMark(i) }
+    }
+    private func editMark(_ i:Int) {
+        guard canvas.image != nil,!canvas.editing,draft.marks.indices.contains(i) else { return }
         select(i)
         beginTyping(draft.marks[i],new:false)
     }
